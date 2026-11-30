@@ -4,8 +4,14 @@ Written 2026-11-29 from the owner's design reference of 2026-11-28, which was dr
 
 ## Status
 
-- The project is the engine's template, empty: `cargo play` shows a cleared canvas. Nothing of the game is built.
-- Next: step 1 of the plan below, one street screen, which settles the look and what it costs to draw.
+- Step 1, one street screen, is done, 2026-11-30: the owner chose the **top-down** style. "Step 1: what was built and what it costs" has its numbers.
+- Step 2, driving, is built, 2026-11-30: `cargo play` drives one truck on an open lot of 2560 × 1600 with nine solid buildings, and the view follows it. Up is the throttle, Down the brake and then reverse, Left and Right steer, Space or Z the handbrake, X the palette. "Step 2: what was built" below says how it drives.
+- Step 2 is not done: the owner has not driven it and tuned the feel, in `tuning.toml`'s `[truck]` and `[camera]`, which `cargo play` applies as the file is saved. `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of 10 s and 300 of a minute; in the longer ones the truck slid in 112 and hit a building or the edge in 96.
+- The game no longer shows the step-1 street. `src/street.rs` stays as the reference for the look, and the flat style stays in `src/look.rs`, reachable only by `style = "flat"` in `tuning.toml`.
+- A top-down frame of the lot takes 1.3 ms natively, and 2.4 ms when a window draws it at 1920 × 1080 (A108).
+- Every frame must stay one the window can scale: see "The look on the engine". `tests/lot.rs` fails on a frame that does not.
+- Next: the owner drives and tunes; then step 3, the city as data.
+- `Cargo.toml` pins an engine commit older than the engine beside this folder, and CI builds the pinned one, which lacks all of the above: `cargo ship pin` before a release.
 - "What changed from the first draft" at the end lists what this version changed, so the owner can check each change.
 
 ## Game overview
@@ -162,7 +168,10 @@ Goods and route colors, shared by all four: coral `#E0795D`, ochre `#D9A441`, te
 - `palette.txt` holds at most 32 colors. One palette of the canvas, with the six goods colors and the ink, is about 32, so one fits and four do not. `*.shapes` parts and meshes take palette keys; `d.round_rect` and the other commands drawn from code take any color. So a city drawn from code, with its colors in `tuning.toml`, can change palette, and art in asset files cannot. See "What the engine lacks".
 - The engine has one font, 8 × 8 pixels, drawn larger by `d.text_scaled`. The mockups' labels are set in Outfit, which the engine cannot draw.
 - A shadow in vector art is a translucent dark shape, as the mockups have; `Blend::Darker` is for pixel art and meshes.
-- Cost is the risk. On 1280 × 720 the balloon toy's frame takes 6.2 ms in a release build, 4.2 ms of it the clear, and 100 shapes of 7 parts take 23.1 ms, more than a frame's 16.7 ms. A street screen is 175 to 370 shapes, and the browser is slower than the desktop. Step 1 measures it before anything else is built on it.
+- Cost was the risk, and step 1 measured it: see "Step 1: what was built and what it costs". After the engine's fast fills of 2026-11-30 the top-down street takes 2.1 ms of a frame's 16.7 ms.
+- The window draws each frame at its own size, up to 1920 × 1080 (A108, `WINDOW_DRAW_MAX`): every length times 1.25 or 1.5, so an edge on a 1920 × 1080 screen is as sharp as on the canvas. It works only while every command of the frame scales: `clear`, `rect`, `text`, `shape`, `polygon`, `stroke`, `ellipse`, `round_rect`, `triangle` and `mesh` do. A sprite, `tiles`, lights, a `gradient`, a `noise`, a layer of effects, a `circle`, a `line` or a `rect_outline` does not, and one of them in a frame shows the canvas stretched, with no error. So: `ellipse` for a circle, `stroke` for a line, and none of the others. `cargo sim run --input "..." --shot end --window 1920x1080` writes what such a window draws, and names a command that kept it from scaling.
+- Text is sharp where its scale times the window's is whole. A scale of 4 is at every window; a scale of 2 is at 1 and 1.5 and soft at 1.25; a scale of 1 is soft at both. So what a player reads at a glance in the real HUD is scale 4. The step 1 labels are scale 2 and 1.
+- An opaque `d.rect` is the fastest fill and keeps sharp edges at every scale. A translucent one is still filled a pixel at a time, so a building's shadow is a `d.round_rect` with no radius.
 
 ## Game references
 
@@ -233,7 +242,7 @@ None of the first draft's tools are used: no Phaser, TypeScript, Vite, Node.js, 
 
 ## What the engine lacks
 
-Each is a gap between this design and the engine as it is on 2026-11-29. None is built or proposed yet. When the game reaches one, it goes to the engine's owner as a Proposed row in the engine's `docs/decisions.md`; the game does not change the engine.
+Each is a gap between this design and the engine as it is on 2026-11-29. 12 and 13 are built; none of the others is built or proposed yet. When the game reaches one, it goes to the engine's owner as a Proposed row in the engine's `docs/decisions.md`; the game does not change the engine.
 
 1. **A save.** The shipped player reads and writes no file and has no save, on the desktop or in a browser. "Progress saved in the browser" needs it.
 2. **A server that is always on.** Multiplayer is built as lockstep (A97, shape 2): every client steps the same world from every player's input, on the desktop only. It suits a match that players start and finish together, not 20 to 40 trucks on a server that runs for weeks while players come and go and bots drive for those who are away. A97's shape 1, the state in SpacetimeDB tables, is the one written for a persistent game, and it is not built. Neither shape as written covers trucks steered in real time by players who join and leave, so this needs a study in the engine before Phase 2.
@@ -241,11 +250,13 @@ Each is a gap between this design and the engine as it is on 2026-11-29. None is
 4. **Accounts.** Nothing links an email to a truck. It belongs with the server.
 5. **Zoom.** The camera moves and does not zoom, so a view that pulls back at speed, as in GTA, cannot be drawn.
 6. **More than one palette.** One `palette.txt` of 32 colors: four palettes, a day and night cycle or a look for each city need either colors drawn from code, or something new.
-7. **A body that turns.** A `Body` is a box that never turns, and a truck is long and turns freely. A small box at the cab, or the `physics` crate's turning bodies, are the choices today; the first is cheap and lets a trailer's corner pass through a wall.
+7. **A body that turns.** A `Body` is a box that never turns, and a truck is long and turns freely. A small box at the cab, or the `physics` crate's turning bodies, are the choices today; the first is cheap and lets a trailer's corner pass through a wall. Step 2 does it in the game, 2026-11-30: `src/collide.rs` pushes the truck's whole turned box out of upright rectangles. It does not read a map's solid cells; step 3 gives it the city's solids as rectangles. A turned box against a map's cells in the engine would serve the next game too.
 8. **A trailer.** The `physics` crate has no joints (`docs/physics.md` lists them as waiting for a game that asks), so a truck that bends between cab and trailer is the game's own arithmetic, a trailer towed behind a hitch point, or a new piece of the engine.
 9. **Touch.** The web page has no touch controls, so no phones.
 10. **Fonts.** One 8 × 8 font.
 11. **A city drawn as vector art from a map.** `d.tiles` draws a map from sprites and pixel ground. The mockups' rounded sidewalks and blocks would be drawn by the game itself from the map's cells. It may be enough, or the cost in step 1 may ask for more.
+12. **A fast `clear` and `rect`.** Built in the engine 2026-11-30, the day step 1 found it. On 1280 × 720 `d.clear` took 4.1 ms and now takes 0.4 ms, and an opaque `d.rect` is as fast. The game draws its large rectangles with `d.rect` again. Left over: a translucent `d.rect` is still filled a pixel at a time, which costs the 21 building shadows 0.8 ms, so those are `d.round_rect` with no radius.
+13. **A frame's time on screen.** Built in the engine 2026-11-30 (A109): F3 in `cargo play` and in the shipped player shows how long a frame takes to draw and to step, and the frames a second, so a friend can read off what their machine does.
 
 ## Build plan
 
@@ -255,8 +266,10 @@ Each step ends with something that runs and a check. A step is roughly a session
    Done when: `cargo test` and `cargo lint` pass, and `cargo play` shows the cleared canvas.
 1. **One street screen.** Declare the canvas, put one palette in, and draw the street mockup with the engine's commands: road, sidewalks, a park, a dozen buildings, parked cars, one truck. No driving.
    Done when: the owner has looked at it in `cargo play` and chosen the style, and the frame's draw time is known in a release build and in the browser, with twice the shapes of the mockup on screen.
+   Done 2026-11-30: built and measured in both styles and all four palettes, and the owner chose top-down.
 2. **Driving.** One truck on an open lot with a few solid blocks: throttle, brake, reverse, steer, grip, and a camera that follows. Every number in `tuning.toml`.
    Done when: tests show it speeds up, stops, turns and slides, and never ends inside a block; fuzz finds nothing; and the owner has driven it and tuned the feel.
+   Built 2026-11-30, with the tests, and fuzz finds nothing. Waiting on the owner's drive and tuning.
 3. **The city as data.** The map file, written by a script: a grid of roads with a few long avenues, blocks of buildings, 6 DFs and 6 RFs far apart. The game draws the city from it, and a minimap.
    Done when: `cargo sim assets` shows the whole map, the truck can drive from one corner to the other, and an invariant holds that no truck is inside a building.
 4. **Routes.** The distance field from a destination over the road cells, a route's length, and the GPS line.
@@ -273,6 +286,54 @@ Each step ends with something that runs and a check. A step is roughly a session
    Done when: the stats are right in a test, and, once the engine can, a reload keeps them.
 10. **Playtest.** `cargo ship`, the web zip on itch.io, and the link to 2 or 3 friends. Ask what was fun, what was boring, and how long deliveries felt.
     Done when: there is a short list of changes, and it is known whether longer routes stay fun.
+
+## Step 1: what was built and what it costs
+
+Built 2026-11-30, and the owner chose the top-down style the same day. The street is the flat mockup's own layout, 1280 × 800, as data in `src/street.rs`: 6 blocks, a park with a pond, 2 lots, 21 buildings, 27 trees, 15 cars and 6 trucks. Both styles draw that same data, from `src/look.rs`, so the top-down screen is the flat one's buildings with a height, not the top-down mockup's own, taller ones. All of it is drawn from code with colors from `tuning.toml`, so all four palettes work and a palette is one value in the state.
+
+A draw command here is one rectangle, polygon or ellipse: each lane dash is one, which the mockup counts as one path for a whole line. The flat street is 303 commands and the top-down one 560.
+
+Times are for one whole frame, on the owner's desktop, 8 threads and an RTX 3070, on the engine at `ba33bdf`. Native is `tests/draw_time.rs` in a release build, the middle of 31 frames. A frame at 60 a second has 16.7 ms.
+
+Native, by the size the window draws:
+
+| Street drawn | Flat, 1280 × 720 | Flat, 1920 × 1080 | Top-down, 1280 × 720 | Top-down, 1600 × 900 | Top-down, 1920 × 1080 |
+|---|---|---|---|---|---|
+| once, the mockup | 1.6 ms | 3.2 ms | 2.1 ms | 3.4 ms | 4.1 ms |
+| twice | 2.8 ms | 5.5 ms | 3.8 ms | 5.8 ms | 7.0 ms |
+| four times | 5.3 ms | 10.0 ms | 7.2 ms | 10.6 ms | 13.2 ms |
+| eight times | 10.2 ms | | 14.0 ms | | |
+
+In the browser: the page of `cargo ship web` in Chromium 156, the middle of about 150 frames, timed inside the page's animation callback, so with the step and the copy to the screen. A page of 1366 × 768 draws the canvas's 1280 × 720; one of 1920 × 1080 draws 1920 × 1080.
+
+| Street drawn | Flat, page of 1366 × 768 | Top-down, page of 1366 × 768 | Top-down, page of 1920 × 1080 |
+|---|---|---|---|
+| once, the mockup | 3.4 ms, 60 fps | 4.1 ms, 60 fps | 6.3 ms, 60 fps |
+| twice | 5.0 ms, 60 fps | 6.5 ms, 60 fps | 10.4 ms, 60 fps |
+| four times | 8.0 ms, 60 fps | 11.1 ms, 60 fps | 19.2 ms, 52 fps |
+| eight times | | 20.3 ms, 48 fps | |
+
+- The top-down street has room for about four times the mockup's shapes on the canvas, and three times at 1920 × 1080, in the browser on this machine.
+- 1920 × 1080 costs about twice the canvas, natively, and 1.5 times in the browser. A window of 2560 × 1440 draws 1920 × 1080 too, since that is `WINDOW_DRAW_MAX`, and the rest is stretched.
+- The browser's frame is 1.5 to 2 times the native one.
+- Where the time goes, native, one top-down street on the canvas, over a `clear` of 0.4 ms: blocks and park 0.2 ms, buildings 0.7 ms, trees 0.4 ms, all 21 vehicles 0.1 ms. A truck that has turned costs the same as one that has not.
+- Before the engine's fast fills of 2026-11-30 the same frames took 7.7 ms flat and 12.0 ms top-down natively, and 11.4 ms and 17.1 ms in the browser: top-down was over a frame's time there with the mockup alone. The `clear` was 4.1 ms of each.
+- These are from a fast desktop. A friend's laptop is not measured: F3 shows it on theirs.
+- Not looked at: the web page in Firefox or Safari, and the window in fullscreen as a person sees it, which is the owner's look. The frame at 1920 × 1080 and 1600 × 900 was looked at as `--window` shots.
+
+## Step 2: what was built
+
+Built 2026-11-30.
+
+- **The truck** is one rigid box of 60 × 22, cab and trailer, drawn as the step-1 truck. `truck::drive` is the one function that moves a truck a step from an `Input`, as "Rules for the code" asks, so the auto-steer and bots will drive by it too. It is the kart toy's model with four changes. The throttle and reverse fill the speed up to their most and no further, `max_speed` and `max_reverse`. Drag and a constant `roll` slow it first, so a truck that coasts stops, in about 5 s from 230 pixels a second. It turns about its rear wheels, `pivot` pixels behind its middle, so the cab swings and the back follows; 0 turns it on the spot like the kart. And the handbrake, `a`, lowers the grip to `handbrake_grip` and slows it by `handbrake`, for a slide.
+- **Grip and slides.** Each step the truck loses `grip` of its sideways speed a second; what is left is the slide. A slide past `skid_speed`, or the handbrake past it, leaves skid marks from the rear wheels: up to 480 steps of them, eight seconds, the oldest going first, drawn as one translucent line a wheel.
+- **What stops it** is its whole box against every building's footprint and four walls at the lot's edge, in `src/collide.rs`: the four axes of separation between a turned box and an upright rectangle, and the shortest way out. The truck is pushed out of each solid it overlaps and loses its speed into it, keeps `bounce` of it, and scrapes along the wall at `scrape`. Up to four passes; if it is still wedged it stays where it was the step before, stopped. So it never ends inside a solid, which is an invariant checked after every step. A hit at `bump_speed` or more is the event `bumped`. This takes the place of the default of a small box at the cab with `map.move_body`, which lets the trailer's corner pass through a wall (gap 7), and needs no map, which step 3 brings.
+- **The view** leads the truck by `look_ahead` seconds of its velocity and catches up by `follow` of the way a second, and stops at the lot's edge.
+- **The lot** is `src/lot.rs`: asphalt with rows of bays and two dashed lines that show the speed, nine top-down buildings on six blocks, three grass islands with trees, a dock marker for step 6, and a sidewalk round the edge. Buildings are solid and nothing else is; grass and sidewalks cost nothing yet, an open question. Buildings, trees and the truck are drawn back to front by where each meets the ground, so a roof hides a truck north of it.
+- **The HUD** shows the lot and palette, the speed in pixels a second at text scale 4, and the keys.
+- **Tests:** `tests/driving.rs` that it speeds up to its most and no further, coasts to a stop, brakes sooner and then reverses, steers only while it rolls and the other way in reverse, turns about its rear wheels, slides on a hard turn and more with the handbrake or less grip, leaves skid marks and keeps at most 480, stops at a building's face with a bump, is never inside a solid when driven into corners and steered against walls or round the lot for a minute, and keeps its heading in range. `tests/lot.rs` that the buildings stand on blocks apart, that the start, dock, islands and trees are clear, what is drawn and in what order, that the view keeps the truck on screen and stops at the edge, the palettes, the tuning, and that every frame scales.
+- **The cost:** top-down, natively, 1.3 ms a frame on the canvas, 2.2 ms at 1600 × 900 and 2.4 ms at 1920 × 1080; flat 1.1 ms on the canvas.
+- **First numbers,** for the owner to tune: top speed 340 pixels a second, 0 to top in about 3.5 s, braking from 230 to a stop in half a second, reverse to 110, full steer 2.2 radians a second from 120 pixels a second, grip 6.
 
 ## Later phases
 
@@ -308,7 +369,9 @@ New with free driving:
 
 About the look and the build:
 
-- [ ] Which style: flat vector or the three-tone top-down one? Step 1 shows both costs.
+- [x] Which style: flat vector or the three-tone top-down one? Top-down, the owner's choice, 2026-11-30.
+- [ ] What is the weakest machine and browser that must hold 60 frames a second? Step 1's times are from a fast desktop; F3 shows a frame's time on any machine. `WINDOW_DRAW_MAX` comes down if that machine cannot draw 1920 × 1080.
+- [ ] Does the city use the top-down mockup's taller buildings? Step 1 gave the flat mockup's buildings a height, which is shorter.
 - [ ] Which palette first, and is a change of palette, by city or by time of day, wanted in the prototype?
 - [ ] The scale: the mockups' 60-pixel truck on a 1280 × 720 canvas, or smaller trucks and more city in view?
 - [ ] Is the minimap a radar in a corner, as in Rally-X, or a whole map that opens?

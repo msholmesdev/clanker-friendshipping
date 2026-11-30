@@ -1,1 +1,140 @@
-bg_color = "#202838"
+# The numbers a person tunes while watching. `cargo play` applies an edit as
+# soon as the file is saved.
+
+# What the game starts with. In the window: X changes the palette.
+style = "top_down"        # "top_down", the owner's choice, or "flat"
+palette = "desert_noon"   # "desert_noon", "slate_tide", "twilight" or "rose_dawn"
+
+# Goods and route colors, the same in every palette: coral, ochre, teal,
+# cornflower, plum, rose.
+goods = ["#e0795d", "#d9a441", "#3e8f8a", "#6a86c2", "#9b6fa6", "#d47a98"]
+
+brake_light = "#ff5a4a"   # the lights at the back of a truck that brakes
+skid = "#2a283838"        # skid marks on the ground, translucent
+
+# How a truck drives. Up is the throttle, Down the brake and then reverse,
+# Left and Right steer, Space or Z the handbrake. Speeds are pixels a second;
+# the truck is 60 pixels long.
+[truck]
+accel = 170.0             # pixels per second squared, on the throttle
+brake = 420.0             # pixels per second squared, braking either way
+reverse_accel = 140.0     # pixels per second squared, in reverse
+max_speed = 340.0         # the fastest forward
+max_reverse = 110.0       # the fastest in reverse
+turn_rate = 2.2           # radians per second at full steer
+turn_speed = 120.0        # the speed at which the steer is full: slower turns less
+pivot = 16.0              # pixels behind the middle the truck turns about; 0 turns on the spot
+grip = 6.0                # sideways speed lost per second: lower slides more
+drag = 0.25               # speed lost per second, as a share
+roll = 24.0               # pixels per second squared lost to the road, so a coasting truck stops
+handbrake_grip = 1.2      # the grip while the handbrake is held
+handbrake = 120.0         # pixels per second squared the handbrake takes off
+bounce = 0.25             # the share of the speed into a wall that comes back out
+scrape = 3.0              # speed along a wall lost per second while scraping it
+bump_speed = 50.0         # speed into a wall that counts as a bump
+skid_speed = 45.0         # sideways speed at which the tires leave marks
+
+# How the view follows the truck.
+[camera]
+look_ahead = 0.5          # seconds of the truck's velocity the view leads by
+follow = 4.0              # how fast the view catches up, a share of the way per second
+
+# The four palettes of the owner's canvas. A family of buildings is three tones:
+# the lit roof, the south face and the deep west face. `shadow` is translucent,
+# "#rrggbbaa".
+
+[palettes.desert_noon]
+name = "DESERT NOON"
+ground = "#e6d2b8"
+sidewalk = "#f2e6d5"
+curb = "#d3b99b"
+road = "#8a8592"
+lot = "#7a7582"
+lane = "#f4ebdd"
+terracotta = { roof = "#de9a80", face = "#c47e66", deep = "#a6654f" }
+sand = { roof = "#eed2a8", face = "#d8b78a", deep = "#bc9a6f" }
+teal = { roof = "#93b6b2", face = "#729895", deep = "#587d7b" }
+lilac = { roof = "#bcaacb", face = "#9f8db2", deep = "#827198" }
+grass = "#b3bc9c"
+tree = "#8c9c80"
+tree_light = "#a3b293"
+water = "#9dc3c0"
+pickup = "#e0795d"
+dropoff = "#3e8088"
+trailer = "#f7f0e6"
+window = "#f5e6d0"
+ink = "#3b3848"
+ink_text = "#f7f0e6"
+shadow = "#3b384829"
+
+[palettes.slate_tide]
+name = "SLATE TIDE"
+ground = "#ccd8d4"
+sidewalk = "#e9eeec"
+curb = "#b4c4c0"
+road = "#6d7480"
+lot = "#5f6672"
+lane = "#eef2f0"
+terracotta = { roof = "#d69c88", face = "#bb826e", deep = "#9d6a59" }
+sand = { roof = "#e7d4b6", face = "#cfba99", deep = "#b39d7d" }
+teal = { roof = "#82a6ab", face = "#668c92", deep = "#4f7379" }
+lilac = { roof = "#aba8c6", face = "#8f8bad", deep = "#747192" }
+grass = "#a9bfa9"
+tree = "#83a089"
+tree_light = "#9ab59f"
+water = "#8cb7bd"
+pickup = "#da8160"
+dropoff = "#2e6f79"
+trailer = "#f4f6f4"
+window = "#eaf0ee"
+ink = "#2c3843"
+ink_text = "#f4f6f4"
+shadow = "#2c384329"
+
+[palettes.twilight]
+name = "TWILIGHT"
+ground = "#4d4968"
+sidewalk = "#5e5a7b"
+curb = "#3f3c5a"
+road = "#2f2d44"
+lot = "#27253a"
+lane = "#e8c597"
+terracotta = { roof = "#c98b7b", face = "#a6705f", deep = "#855a4e" }
+sand = { roof = "#ddbe98", face = "#bc9e7b", deep = "#9a8162" }
+teal = { roof = "#7b98a4", face = "#627e8a", deep = "#4b6571" }
+lilac = { roof = "#9c90ba", face = "#7f739e", deep = "#645983" }
+grass = "#56706f"
+tree = "#415a5a"
+tree_light = "#5b7774"
+water = "#5e7e96"
+pickup = "#f0a27a"
+dropoff = "#8ccfc6"
+trailer = "#ede3da"
+window = "#f2c98a"
+ink = "#f1e7de"
+ink_text = "#2e2c45"
+shadow = "#100e1e52"
+
+[palettes.rose_dawn]
+name = "ROSE DAWN"
+ground = "#edd1c6"
+sidewalk = "#f8eae4"
+curb = "#ddb8aa"
+road = "#978b9c"
+lot = "#85798a"
+lane = "#fff6f0"
+terracotta = { roof = "#e2a28d", face = "#c98670", deep = "#ab6c5a" }
+sand = { roof = "#f2d7b2", face = "#dcbe95", deep = "#c0a179" }
+teal = { roof = "#9ebbb8", face = "#81a19e", deep = "#688785" }
+lilac = { roof = "#c8b4d0", face = "#ac97b6", deep = "#8f7b9a" }
+grass = "#b8c3a4"
+tree = "#95a586"
+tree_light = "#a9b796"
+water = "#a8cec9"
+pickup = "#d8705a"
+dropoff = "#468a8d"
+trailer = "#fff8f3"
+window = "#fbede4"
+ink = "#483846"
+ink_text = "#fff8f3"
+shadow = "#48384626"
