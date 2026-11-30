@@ -1,0 +1,5 @@
+[alias]
+sim = "run -q -p tools --bin sim --"
+play = "run -q -p tools --bin play --"
+ship = "run -q -p tools --bin ship --"
+lint = "clippy --workspace --all-targets -- -D warnings"

@@ -1,0 +1,5 @@
+[toolchain]
+channel = "1.99.0"
+components = ["clippy", "rustfmt"]
+# The player in a browser, for `cargo ship web`.
+targets = ["wasm32-unknown-unknown"]

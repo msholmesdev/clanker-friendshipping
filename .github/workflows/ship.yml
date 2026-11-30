@@ -1,0 +1,90 @@
+# Builds the game for Windows, Linux and the browser, and on a tag v* attaches
+# the three zips to a GitHub release (A99 of the engine). Run it by hand from the
+# Actions tab to get the zips as artifacts without a release. macOS was left out
+# on 2026-11-29 to save Actions minutes; it is one matrix line to restore,
+# `{ os: macos-latest, what: native }`.
+#
+# The engine is checked out beside the game at the commit Cargo.toml pins in
+# [workspace.metadata.engine] rev, which `cargo ship pin` writes. That commit has
+# to be pushed to the engine's repository. If that repository is private, add a
+# secret ENGINE_TOKEN, a token that can read it.
+name: ship
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, what: native }
+          - { os: ubuntu-latest, what: native }
+          - { os: ubuntu-latest, what: web }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: game
+
+      - name: The engine commit the game pins
+        id: engine
+        shell: bash
+        run: |
+          rev=$(sed -n '/^\[workspace\.metadata\.engine\]/,/^\[/s/^rev = "\(.*\)"/\1/p' game/Cargo.toml)
+          if [ -z "$rev" ]; then
+            echo "Cargo.toml pins no engine commit: run cargo ship pin, commit and push" >&2
+            exit 1
+          fi
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: msholmesdev/clanker-engine
+          ref: ${{ steps.engine.outputs.rev }}
+          path: clanker-engine
+          token: ${{ secrets.ENGINE_TOKEN || github.token }}
+
+      - name: The sound library, on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
+      - name: wasm-bindgen, the version the build uses
+        if: matrix.what == 'web'
+        working-directory: game
+        shell: bash
+        run: |
+          cargo metadata --format-version 1 > /dev/null
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$version" --locked
+
+      - name: Ship
+        working-directory: game
+        run: cargo ship ${{ matrix.what }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ship-${{ matrix.os }}-${{ matrix.what }}
+          path: game/out/ship/*.zip
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*.zip
+          --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
