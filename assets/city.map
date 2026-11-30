@@ -1,0 +1,249 @@
+# city.map, written by scripts/make_city.py --seed 1 --size 200.
+# Do not edit it by hand: change the script and run it again.
+# The game draws each cell 64 pixels a side (city::CELL); `cell 2 2` is
+# only how large `cargo sim assets` draws the map on its sheet.
+
+kind road
+kind ground
+kind park
+kind tree
+kind water solid
+kind lot
+kind terracotta solid
+kind sand solid
+kind teal solid
+kind lilac solid
+kind warehouse solid
+kind pickup
+kind dropoff
+
+ground road r flat edge 0 1
+ground ground g flat edge 0 1
+ground park p flat edge 0 1
+ground tree t flat edge 0 1
+ground water w flat edge 0 1
+ground lot l flat edge 0 1
+ground terracotta 1 flat edge 0 1
+ground sand 2 flat edge 0 1
+ground teal 3 flat edge 0 1
+ground lilac 4 flat edge 0 1
+ground warehouse 5 flat edge 0 1
+ground pickup 6 flat edge 0 1
+ground dropoff 7 flat edge 0 1
+
+map city
+cell 2 2
+legend . = road
+legend , = ground
+legend " = park
+legend t = tree
+legend ~ = water
+legend = = lot
+legend a = terracotta
+legend b = sand
+legend c = teal
+legend d = lilac
+legend W = warehouse
+legend p = pickup
+legend r = dropoff
+legend S = road + start
+........................................................................................................................................................................................................
+.WWWpp.ccbb.ccaacc.ccbb.aaadd,,..ccc,,dd.aaddbbb.ccbbaaa.aaccc.,,dd..bbddccc.ddbb.ccddccc.WWWWWWW.bbaa..dddbb,,.bb,,aa.ccaaa."""".bbdd,,..""t".aadd.aabb.tt"".ddbbccc.."ttt".=====bb.bbaa.bbbcc.ppWWWWW.
+.WWWpp.ccbb.ccaacc.ccbb.aaadd,,..ccc,,dd.aaddbbb.ccbbaaa.aaccc.,,dd..bbddccc.ddbb.ccddccc.WWWWWWW.bbaa..dddbb,,.bb,,aa.ccaaa.tt"t.bbdd,,.."""t.aadd.aabb.t""".ddbbccc.."tt"t.=====bb.bbaa.bbbcc.ppWWWWW.
+.WWWpp.ddcc.aaccdd.ddaa.bbbccaa..aaa,,cc.,,ccddd.ddccddd.,,aaa.aacc..ccbbddd.aadd.aaccddd.ppppppp.bbaa..cccdd,,.,,aacc.bbccc.""tt.ccaacc..t"t".dd,,.bbdd."ttt.bbaabbb..t"""".=====cc.ccbb.cccdd.ppWWWWW.
+.WWWpp.ddcc.aaccdd.ddaa.bbbccaa..aaa,,cc.,,ccddd.ddccddd.,,aaa.aacc..ccbbddd.aadd.aaccddd.ppppppp.aabb..cccdd,,.,,aacc.bbccc.tt"".ccaacc.."t"".dd,,.bbdd.""t".bbaabbb..t"t"t.=====cc.ccbb.cccdd.ppWWWWW.
+.............................................................................bb,,.................aabb.................................................................t~~t"............................
+.aabbb.ccbb.aaddbb.bbcc.bbddbbb..""t"t"".bbbddbb.,,,ddcc.cccdd.bbaa..dd,,ccc.bb,,.bbdddbb.ddbbbcc.ddaa..aaaccdd.ccbbdd.==aaa.==dd.bbbaaa..ddbb.ddcc.ddcc.aa,,.cc,,,,,..t~~tt.aaabbcc.ccaa.tt"t".bbbaa,,.
+.aabbb.ccbb.aaddbb.bbcc.bbddbbb..t""tt"t.bbbddbb.,,,ddcc.cccdd.bbaa..dd,,ccc.bb,,.bbdddbb.ddbbbcc.ddaa..aaaccdd.ccbbdd.==aaa.==dd.bbbaaa..ddbb.ddcc.ddcc.aa,,.cc,,,,,..t"t"".aaabbcc.ccaa."t""t.bbbaa,,.
+.bbaaa.bbdd.,,bbdd.ddbb.ddccddd..""t~~~t.cccbbcc.cccaabb.aaabb.ccdd..ccbbddd.aadd.ccbbbdd.ccaaadd.aabb..cccddbb.aaddcc.==,,,.==cc.,,ccbb..cc,,.aabb.cc,,.ccbb.aacccaa..t"""t.cccaadd.aacc.t"~~t.aaaccdd.
+.bbaaa.bbdd.,,bbdd.ddbb.ddccddd..t"""t"".cccbbcc.cccaabb.aaabb.ccdd..ccbbddd.aadd.ccbbbdd.ccaaadd.aabb..cccddbb.aaddcc.==,,,.==cc.,,ccbb..cc,,.aabb.cc,,.ccbb.aacccaa..""ttt.cccaadd.aacc."tt"".aaaccdd.
+..................................................................................................................................,,ccbb................................................................
+.ccbbb.,,aa."tt""t.bbaa.=====cc..cccddaa.bbbddbb.dd,,aaa.""t"".bbaa..bbbaadd.ddaa.,,,ddaa.====ddd.ddaa..ddbbb,,.,,,bbb.bbbcc.aacc.bbaacc..====.bbdd.aabb.====.ccbbbcc..bbbdd.ddcccbb.ccbb.cccdd.dd,,aaa.
+.ccbbb.,,aa."tt""".bbaa.=====cc..cccddaa.bbbddbb.dd,,aaa.""""".bbaa..bbbaadd.ddaa.,,,ddaa.====ddd.ddaa..ddbbb,,.,,,bbb.bbbcc.aacc.bbaacc..====.bbdd.aabb.====.ccbbbcc..bbbdd.ddcccbb.ccbb.cccdd.dd,,aaa.
+.ddaaa.aabb."~~tt".aabb.=====aa..aaaccdd.bbbccdd.bbddaaa."~~"".ddbb..cccbbdd.ddaa.cccdd,,.====ddd.bb,,..,,ddd,,.,,,ddd.bbbdd.aacc.ccbbcc..====.aabb.ccaa.bb,,.ccbbbcc..aaacc.ddaaadd.aacc.cccdd.bbdd,,,.
+.ddaaa.aabb.t~~"t".aabb.=====aa..aaaccdd.aaaccdd.bbddbbb."~~"".ddbb..cccbbaa.ccbb.ccc,,,,.====aaa.bb,,..,,dddbb.cccddd.aaadd.,,aa.ccbbdd..ccaa.aabb.ccaa.bb,,.bbaaadd..aaacc.bbaaadd.aacc.aaacc.bbdd,,,.
+.ddaaa.aabb.tt"""".aabb.=====aa..aaaccdd.aaaccdd.bbddbbb.tt"tt.ddbb..cccbbaa.ccbb.ccc,,,,.====aaa.bb,,..,,dddbb.cccddd.aaadd.,,aa.ccbbdd..ccaa.aabb.ccaa.bb,,.bbaaadd..aaacc.bbaaadd.aacc.aaacc.,,bbaaa.
+................................................................................................................................................................................................,,bbaaa.
+.dddaa.aabb.ccddaa.bbcc.aaaccaa..t"t"""t.ccbbbaa.cccaabb.dddcc.aabb..dddbbdd.aadd.ddccc,,.aaaddcc.ccaa..bbdddbb.bbccaa.==aaa.aabb.ccddbb..bbcc.aadd.aabb.bbdd.bbdddaa..bbbcc.bbaaadd.==cc.ttt"".,,ddbbb.
+.dddaa.aabb.ccddaa.bbcc.aaaccaa..t"t"t"".ccbbbaa.cccaabb.dddcc.aabb..dddbbdd.aadd.ddccc,,.aaaddcc.ccaa..bbdddbb.bbccaa.==aaa.aabb.ccddbb..bbcc.aadd.aabb.bbdd.bbdddaa..bbbcc.bbaaadd.==cc."~~tt.,,ddbbb.
+.dddaa.aabb.ccddaa.bbcc.aaaccaa..tt"""t".ccbbbaa.cccaabb.dddcc.aabb..dddbbdd.aadd.ddccc,,.aaaddcc.ccaa..bbdddbb.bbccaa.==aaa.ddaa.ccddbb..bbcc.aadd.aabb.bbdd.bbdddaa..bbbcc.bbaaadd.==cc."~~t".,,ddbbb.
+..........................................................................................ddbbbdd............................ddaa.........................................................""""t.........
+.aaadd.ccaa.,,ccbb."tt""""ttt""..tt""t"".aadddcc.ddbbccc.aaddd.,,bb..,,ccaaa.,,,,.ccddbbb.ddbbbdd.cc,,..aadd,,,.ccbbaa.aaadd.ddaa.t"t"""..aabb.ddbb.bbcc.ddaa.aa,,,cc..==ddd.aaaccdd.aabb.tt"tt.bbaabbb.
+.aaadd.ccaa.,,ccbb."t"""tt~~~~t..t"t~~~".aadddcc.ddbbccc.aaddd.,,bb..,,ccaaa.,,,,.ccddbbb.ccbbbdd.cc,,..aadd,,,.ccbbaa.aaadd.ccbb."t"ttt..aabb.ddbb.bbcc.ddaa.aa,,,cc..==ddd.aaaccdd.aabb.t"""".bbaabbb.
+.cccbb.ddcc.ccbbdd.""ttttt""tt"..""t""tt.ccbbbdd.,,aabbb.ccbbb.bbdd..ddaaccc.aacc.aabbddd.ccdddbb.aadd..,,,,,,,.bb,,cc.dddcc.ccbb.""~~t"..,,aa.aadd.ccbb.bbcc.ddaaadd..==aaa.dddbbcc.ddcc.ttttt.ddbbaaa.
+.cccbb.ddcc.ccbbdd.tt"tt""""t"t.."""t""t.ccbbbdd.,,aabbb.ccbbb.bbdd..ddaaccc.aacc.aabbddd.ccdddbb.aadd..,,,,,,,.bb,,cc.dddcc.ccbb."t""""..,,aa.aadd.ccbb.bbcc.ddaaadd..==aaa.dddbbcc.ddcc.tt"t".ddbbaaa.
+........................................................................................................................................................................................................
+........................................................................................................................................................................................................
+.aabbb.ddaa.ccbbaa.aabb.ddaaddd..ddbbaaa.dd,,,,,ddaaccbb.ccddd.bbaa..cccbbaa.bbdd.dddaadd.ccddccc.aabb..=====cc.aaddcc.aaacc.cc,,.,,aacc..==dd.aacc.bbdd.bbcc.aaccddd..ccddd.bbdddaa.bbcc.cc,,,.cccaacc.
+.aabbb.ddaa.ccbbaa.aabb.ddaaddd..ddbbaaa.dd,,,,,ddaaccbb.ccddd.bbaa..cccbbaa.bbdd.dddaadd.ccddccc.aabb..=====cc.aaddcc.aaacc.cc,,.,,aacc..==dd.aacc.bbdd.bbcc.aaccddd..ccddd.bbdddaa.bbcc.cc,,,.cccaacc.
+.aabbb.ddaa.ccbbaa.aabb.ddaaddd..ddbbaaa.dd,,,,,ddaaccbb.ccddd.bbaa..cccbbaa.bbdd.dddaadd.ccddccc.aabb..=====cc.aaddcc.aaacc.cc,,.,,aacc..==dd.aacc.bbdd.bbcc.aaccddd..ccddd.bbdddaa.bbcc.cc,,,.cccaacc.
+........................................................................................................................................................................................................
+.bbccc.bbcc.ccbbaa.t"t".aaacc,,..t"""""t.aaddccc.aacccdd.cccbb.ccaa..bbbccdd.ccdd.ccdddaa.ccddbbb.aabb..dddbbdd.,,aadd.ccaaa.ddcc.cccddd..bbaa.bbdd.bbdd.bbdd.aaaddbb..bbddd.dddccdd.ddaa.ddbbb.dddaacc.
+.bbccc.bbcc.ccbbaa.tttt.aaacc,,.."""""t".aaddccc.aacccdd.cccbb.ccaa..bbbccdd.ccdd.ccdddaa.ccddbbb.aabb..dddbbdd.,,aadd.ccaaa.ddcc.cccddd..bbaa.bbdd.bbdd.bbdd.aaaddbb..bbddd.dddccdd.ddaa.ddbbb.dddaacc.
+.bbddd.bbcc.bbddaa."""".dddbb,,..""t~~~t.ccbbccc.aacccaa.aaabb.ddcc..,,,,,cc.aacc.ccaaabb.ddccbbb.aabb..,,,ccbb.cc,,aa.ccddd.bbdd.cccaaa..,,,,.bbdd.ddcc.bbdd.dddbbdd..aaddd.dddaadd.aadd.bbddd.dddaacc.
+.aaddd.ddbb.bbddbb.tt"t.dddbb,,.."t"~~~t.ccbbddd.bb,,,aa.aaacc.ddcc..,,,,,cc.aacc.ddaaabb.ddccddd.bbaa..,,,ccbb.cc,,aa.aaddd.bbdd.bbbaaa..,,,,.ddcc.ddcc.ccbb.dddbbdd..aabbb.bbbaa,,.aadd.bbddd.aaabbdd.
+.aaddd.ddbb.bbddbb."ttt.dddbb,,.."t"tt"".ccbbddd.bb,,,aa.aaacc.ddcc..,,,,,cc.aacc.ddaaabb.ddccddd.bbaa..,,,ccbb.cc,,aa.aaddd.bbdd.bbbaaa..,,,,.ddcc.ddcc.ccbb.dddbbdd..aabbb.bbbaa,,.aadd.bbddd.aaabbdd.
+........................................................................................................................................................................................................
+.aaccc.,,cc.aabbcc.aadd.=====dd..,,,ccdd.ddaaacc."""t"t".aabbb.ddbb..aa,,ddd.ddcc.dddaacc.bbddaaa.bbaa..bbaabbb."t""t"t"ttt".bbaa.cccddd..==bb.dd,,.aadd.bbdd.ddd,,dd..dddbb."""t""""t"t".aaacc.ccbbaaa.
+.aaccc.,,cc.aabbcc.aadd.=====dd..,,,ccdd.ddaaacc.t"t"t"".aabbb.ddbb..aa,,ddd.ddcc.dddaacc.bbddaaa.bbaa..bbaabbb."""""tt""""t.bbaa.cccddd..==bb.dd,,.aadd.bbdd.ddd,,dd..dddbb."tttt"t"""t".aaacc.ccbbaaa.
+.aaccc.,,cc.aabbcc.aadd.=====dd..,,,ccdd.ddaaacc.tt""""".aabbb.ddbb..aa,,ddd.ddcc.dddaacc.bbddaaa.bbaa..bbaabbb."""""t"tt""t.bbaa.cccddd..==bb.dd,,.aadd.bbdd.ddd,,dd..dddbb.t"ttt""""t"t.aaacc.ccbbaaa.
+........................................................................................................................................................................................................
+.dd,,,.ddcc.dd,,bb.ddaa.cccaacc..cc,,bbb.cccddcc.t"t""""t""t"t.bbcc..cccaacc.ccaa.bb,,,aa.ccbbccc.aadd..dddbbaa.cc,,bb.ccbbb.ddbb.aabbcc..ddbb.,,aa.bbcc.,,,,.aabbaaa..,,,aa.bbaaccc.aadd.ccc,,.===ccbb.
+.dd,,,.ddcc.dd,,bb.ddaa.cccaacc..cc,,bbb.cccddcc.ttttt""~~~~"t.bbcc..cccaacc.ccaa.bb,,,aa.ccbbccc.aadd..dddbbaa.cc,,bb.ccbbb.ddbb.aabbcc..ddbb.,,aa.bbcc.,,,,.aabbaaa..,,,aa.bbaaccc.aadd.ccc,,.===ccbb.
+.cc,,,.ccdd.aaccdd.ccdd.bbb,,dd..aabbddd.dddccbb.tt""tttt"""t".ddbb..bbbddbb.ddbb.,,,,,cc.,,ccbbb.bbaa..cccaadd.aaddaa.bbccc.bb,,.ddaadd..aacc.ddcc.aabb.bbaa.ccddccc..bbbdd.ddbbddd.ddcc.bbbcc.===aadd.
+.cc,,,.ccdd.aaccdd.ccdd.bbb,,dd..aabbddd.dddccbb.""t"t"t"tt""t.ddbb..bbbddbb.ddbb.,,,,,cc.,,ccbbb.bbaa..cccaadd.aaddaa.bbccc.bb,,.ddaadd..aacc.ddcc.aabb.bbaa.ccddccc..bbbdd.ddbbddd.ddcc.bbbcc.===aadd.
+........................................................................................................................................................................................................
+.===bb.aadd.aaddaa.bbaa.bbddaaa..aa,,,bb.bbbddaa.bbbcc,,.t"""".""t"..ccdddcc.ddbb.aaaccbb.bbaaadd.tt""..ccddaaa.aaddbb.aaccc.bbdd.aaddbb..bbaa.bbaa.aadd.==cc.,,bbbaa..bbbcc.bbbddcc.aa,,.ddbbb.,,aaabb.
+.===bb.aadd.aaddaa.bbaa.bbddaaa..aa,,,bb.bbbddaa.bbbcc,,.""ttt."t""..ccdddcc.ddbb.aaaccbb.bbaaadd.tttt..ccddaaa.aaddbb.aaccc.bbdd.aaddbb..bbaa.bbaa.aadd.==cc.,,bbbaa..bbbcc.bbbddcc.aa,,.ddbbb.,,aaabb.
+.===aa.bbcc.bbaacc.aacc.,,aaccc..dd,,,dd.aaaccbb.cccddcc.tt~~".""tt..bbaaabb.,,cc.,,,ddaa.ddcccaa.t"""..bbccbbb.,,bb,,.ccaaa.aacc.bbaacc..,,dd.cc,,.bbcc.==,,.ddcccbb..ddd,,.cccbbaa.bbcc.ccddd.bbcccdd.
+.===aa.bbcc.bbaacc.aacc.,,aaccc..dd,,,dd.aaaccbb.cccddcc."t""".ttt"..bbaaabb.,,cc.,,,ddaa.ddcccaa.t"""..bbccbbb.,,bb,,.ccaaa.aacc.bbaacc..,,dd.cc,,.bbcc.==,,.ddcccbb..ddd,,.cccbbaa.bbcc.ccddd.bbcccdd.
+........................................................................................................................................................................................................
+........................................................................................................................................................................................................
+.dddaa.,,bb.bbaabb.aabb.cccddbb..aaddccc.dddbbdd.ddccddd.bbbcc.bbdd..cccddcc.ccdd.cccddbb.dd,,,aa.ddbb..aaaddaa.,,,bbb.==ccc.ddbb.aabbcc..t"""""t"t.aadd.ccdd.dddbbaa..dddaa.bbbddcc.ccbb.""t"t.,,dddaa.
+.dddaa.,,bb.bbaabb.aabb.cccddbb..aaddccc.dddbbdd.ddccddd.bbbcc.bbdd..cccddcc.ccdd.cccddbb.dd,,,aa.ddbb..aaaddaa.,,,bbb.==ccc.ddbb.aabbcc..tt"tt"t"".aadd.ccdd.dddbbaa..dddaa.bbbddcc.ccbb."tt"".,,dddaa.
+.dddaa.,,bb.bbaabb.aabb.cccddbb..aaddccc.dddbbdd.ddccddd.bbbcc.bbdd..cccddcc.ccdd.cccddbb.dd,,,aa.ddbb..aaaddaa.,,,bbb.==ccc.ddbb.aabbcc.."""""tt"".aadd.ccdd.dddbbaa..dddaa.bbbddcc.ccbb.t"t"t.,,dddaa.
+........................................................................................................................................................................................................
+.dddbb.==aa.ccbbaa.bbdd.aabbbcc..aaddccc.WWWWWWW.ccaa,,,.===aa.ccdd..aaddbbb.tt"t.aaddccc.bbaaccc.ddaa..aadddccbbbccaa.bbbaa.cc,,.aaccbb..,,aa.ddbb.ddcc.aacc.,,,,,cc..dddbb.ddbbbcc.ddcc.aaacc.bbddbbb.
+.dddbb.==aa.ccbbaa.bbdd.aabbbcc..aaddccc.WWWWWWW.ccaa,,,.===aa.ccdd..aaddbbb.t""".aaddccc.bbaaccc.ddaa..aadddccbbbccaa.bbbaa.cc,,.aaccbb..,,aa.ddbb.ddcc.aacc.,,,,,cc..dddbb.ddbbbcc.ddcc.aaacc.bbddbbb.
+.aaacc.==dd.ddaadd.ddaa.bbdddaa..ddaa,,,.rrrrrrr.,,ddbbb.===dd.ddaa..bbaaddd."""".bbaa,,,.dd,,bbb.aabb..,,aaabbaaabb,,.,,,,,.aa,,.ccbbaa..ccbb.bb,,.bbdd.ddbb.cccddbb..cccaa.bbaaabb.ccdd.dddbb.ddaaccc.
+.aaacc.==dd.ddaadd.ddaa.bbdddaa..ddaa,,,.rrrrrrr.,,ddbbb.===dd.ddaa..bbaaddd.tt"t.bbaa,,,.dd,,bbb.aabb..,,aaabbaaabb,,.,,,,,.aa,,.ccbbaa..ccbb.bb,,.bbdd.ddbb.cccddbb..cccaa.bbaaabb.ccdd.dddbb.ddaaccc.
+........................................................................................................................................................................................................
+.cccbb.,,aa.dddccc.t""t."""""""..ddcccaa.ddccc,,.bbdddbb.dddaa.ddaa..aaccc,,.,,,,.aaabbaa.,,aaacc.aadd..dddaadd.===bbb.aabbb.bbcc.aabbaa..ddbb.aacc.t"t"t"t"t.aaccaaa..bbbdd.dddaacc.aacc.dddaa.bbb,,cc.
+.cccbb.,,aa.dddccc.""""."~~~"tt..ddcccaa.ddccc,,.bbdddbb.dddaa.ddaa..aaccc,,.,,,,.aaabbaa.,,aaacc.aadd..dddaadd.===bbb.aabbb.bbcc.aabbaa..ddbb.aacc.""t~~~~"".aaccaaa..bbbdd.dddaacc.aacc.dddaa.bbb,,cc.
+.bbbdd.bbdd.aaaddd."t""."~~~tt"..ccbbbaa.,,aaabb.ddcccbb.dddaa.ddaa..bbccc,,.,,,,.dddbbaa.ccaaacc.ddaa..dddaadd.===bbb.aabbb.cc,,.aabbaa..,,aa.aacc.""t~~~~t".,,bbaaa..aaadd.dddaacc.aacc.bbbaa.bbb,,cc.
+.bbbdd.bbdd.aaaddd.t"t".t"ttttt..ccbbb,,.,,aaabb.ddcccaa.cccdd.bbdd..bbaaa,,.bbaa.dddccbb.ccbbbaa.ddaa..bbbddcc.===ccc.ccddd.cc,,.bbccbb..,,aa.ddaa.t""tt"""t.,,bbddd..aaabb.bbbddaa.ccdd.bbbdd.dddbbaa.
+.bbbdd.bbdd.aaaddd.""t".t"""tt"..ccbbb,,.,,aaabb.ddcccaa.cccdd.bbdd..bbaaa,,.bbaa.dddccbb.ddbbbaa.ddaa..bbbddcc.===ccc.ccddd.cc,,.bbccbb..,,aa.ddaa."""t"""t".,,bbddd..aaabb.bbbddaa.ccdd.bbbdd.dddbbaa.
+..........................................................................................ddbbbaa.......................................................................................................
+.aaccc.aadd.bbbaaa.bbdd.dddbb,,..tt""""t""t"tt"".bbaaccc.ddccc.t"tt..bbbaadd.aadd.,,bbbcc.aaa,,bb.ddcc..aa,,ccc."t""t".bbccc.bbaa."t""tt..bbcc.ddaa.aadd.""t"""""tttt..aabbb.ddcccdd.ddaa.aabbb.ddaaacc.
+.aaccc.aadd.bbbaaa.bbdd.dddbb,,..tt""t"t"""""ttt.bbaaccc.ddccc.""""..bbbaadd.aadd.,,bbbcc.aaa,,bb.ddcc..aa,,ccc."t~~"".bbccc.bbaa."t"t"t..bbcc.ddaa.aadd.tt~~~~"""""t..aabbb.ddcccdd.ddaa.aabbb.ddaaacc.
+.ddccc.aadd.bbbddd.,,aa.dddbb,,..t"t"t""""t~~~~t.bbaaccc.ddaaa."t"t..dddccaa.ccbb.,,,,,cc.aaa,,bb.ddcc..bbddccc.""~~tt.bbaaa.bbaa."t~~"t..ddaa.ddaa.cc,,.tt~~~~t""tt"..ddccc.bbcccaa.ddaa.aa,,,.ddaaabb.
+.ddaaa.bbcc.aaaddd.,,aa.,,,aabb.."""""tt"t"~~~~".aaccaaa.bbaaa.t"t"..dddccaa.ccbb.bb,,,bb.dddcc,,.bbdd..bbdd,,,."ttt"".ccaaa.aacc.""~~""..ddaa.ccdd.cc,,.tt"tt"t"t""t..ddccc.bbdddaa.aabb.dd,,,.bbcccbb.
+.ddaaa.bbcc.aaaddd.,,aa.,,,aabb.."""t"t""""""""".aaccaaa.bbaaa.tttt..dddccaa.ccbb.bb,,,bb.dddcc,,.bbdd..bbdd,,,."tt""t.ccaaa.aacc.""tttt..ddaa.ccdd.cc,,."ttt""""""""..bb,,,.bbdddaa.aabb.dd,,,.bbcccbb.
+...............................................................................................................................................ccdd....................bb,,,............................
+.bbb,,.==aa."t"""t.bbcc.ccbbddd..bbbaacc.aaddbbb.ddbbaaa.ddbbb.ccaa..ccaaabb."tt".,,,ddaa.aaa,,aa.bbaa..=====cc.ddaadd.cccaa.t""t.ccddaa..ccbb.bbcc.t"tt""t"".ddaabbb..bb,,,.ddaaa,,.ddaa.dddcc.ccddccc.
+.bbb,,.==aa."t"""".bbcc.ccbbddd..bbbaacc.aaddbbb.ddbbaaa.ddbbb.ccaa..ccaaabb.t""".,,,ddaa.aaa,,aa.bbaa..=====cc.ddaadd.cccaa.""t".ccddaa..ccbb.bbcc.ttttt"""".ddaabbb..ccaaa.ddaaa,,.ddaa.dddcc.ccddccc.
+.bbb,,.==aa."ttt"".bbcc.ccbbddd..bbbaacc.aaddbbb.ddbbaaa.ddbbb.ccaa..ccaaabb.t""".,,,ddaa.aaa,,aa.bbaa..=====cc.ddaadd.cccaa.t""t.ccddaa..ccbb.bbcc.t""t"t""t.ddaabbb..ccaaa.ddaaa,,.ddaa.dddcc.ccddccc.
+........................................................................................................................................................................................................
+........................................................................................................................................................................................................
+.aa,,,.ccaa.bbaacc.dd,,.dd,,ccc..tt"t"t"ttt"t""".ddbbccc.bbddd.bbdd..ccddaaa.dd,,.aa,,ddd.cccddcc.ccaa..t"t"t"".aacc,,.dddbb."t""t"""tt"..aadd.,,bb.bbcc.ddcc.aaabbaa..bbbdd.bbccddd.bbaa.ccaaa.aabbddd.
+.aa,,,.ccaa.bbaacc.dd,,.dd,,ccc..""t"""tt"t"t"t".ddbbccc.bbddd.bbdd..ccddaaa.dd,,.aa,,ddd.cccddcc.ccaa..""""""".aacc,,.dddbb."""""""ttt"..aadd.,,bb.bbcc.ddcc.aaabbaa..bbbdd.bbccddd.bbaa.ccaaa.aabbddd.
+.aa,,,.ccaa.bbaacc.dd,,.dd,,ccc..t"t""t""t"tt"tt.ddbbccc.bbddd.bbdd..ccddaaa.dd,,.aa,,ddd.cccddcc.ccaa..""t"t"t.aacc,,.dddbb.ttt"tttt"""..aadd.,,bb.bbcc.ddcc.aaabbaa..bbbdd.bbccddd.bbaa.ccaaa.aabbddd.
+........................................................................................................t"t"""".........................................................................................
+.aaabb.t"t".aa,,cc.,,,,.,,,ddaa..ddbbbcc.ddcccdd.aaabbcc.ddbbb.ddcc..bbccaaa.cc,,.,,ccddd.dd,,,aa.ddaa.."""t""t.bbbddd.ccc,,.bbcc.bbaacc..aabb.====.,,aa."ttt.cccbbaa..cccbb.dddaadd.bbcc.aabbb.bbbddaa.
+.aaabb.t""t.aa,,cc.,,,,.,,,ddaa..ddbbbcc.ddcccdd.aaabbcc.ddbbb.ddcc..bbccaaa.cc,,.,,ccddd.dd,,,aa.ddaa..tt"~~~".bbbddd.ccc,,.bbcc.bbaacc..aabb.====.,,aa."""".cccbbaa..cccbb.dddaadd.bbcc.aabbb.bbbddaa.
+.cccdd.tttt.aa,,dd.bbdd.,,,ddaa..ccbbbdd.ddcccdd.aaaddbb.ddccc.ddcc..ddaaddd.ddaa.ddbbccc.aadddaa.bb,,.."""~~~t.bbbccc.cccaa.bbcc.bb,,bb..aabb.====.ccbb.t""".cccbbaa..aaabb.dddaadd.bbcc.aabbb.aaaddbb.
+.cccdd.tt"t.ccaadd.bbdd.aaaccdd..cc,,,dd.ccaaacc.bbbddbb.aaccc.aabb..ddaaddd.ddaa.ddbbccc.aadddbb.bb,,.."""""tt.aaaccc.,,,aa.ddaa.dd,,bb..ddaa.ddbb.ccbb.""t".dddaabb..aaadd.cccddbb.ccdd.ccaaa.aaaccbb.
+.cccdd."""".ccaadd.bbdd.aaaccdd..cc,,,dd.ccaaacc.bbbddbb.aaccc.aabb..ddaaddd.ddaa.ddbbccc.aadddbb.bb,,..""""tt".aaaccc.,,,aa.ddaa.dd,,bb..ddaa.ddbb.ccbb."t"t.dddaabb..aaadd.cccddbb.ccdd.ccaaa.aaaccbb.
+........................................................................................................................................................................................................
+.cc,,,.ccbb.bbaacc.====.ddbbbcc..ddaa,,,.ccddbbb.aaabbcc.cccdd.ccdd..dddccdd.ddcc.bbccaaa.bbbcc,,."""".."tt""t".aa,,bb.aaadd.ddcc.aa,,cc..ccdd.ddbb.aabb.ddaa."t"t""t..dd,,,.aadd,,,.ccaa.bbbcc.ccdddcc.
+.cc,,,.ccbb.bbaacc.====.ddbbbcc..ddaa,,,.ccddbbb.aaabbcc.cccdd.ccdd..dddccdd.ddcc.bbccaaa.bbbcc,,.""""..""""""".aa,,bb.aaadd.ddcc.aa,,cc..ccdd.ddbb.aabb.ddaa."~~~"""..dd,,,.aadd,,,.ccaa.bbbcc.ccdddcc.
+.bb,,,.ddcc.bbdd,,.====.ddaaabb..ccbb,,,.,,bbddd.aaaddaa.aaadd.ddcc..bbbccdd.ddcc.bbccddd.bbbaabb."t"t..""""tt".dd,,bb.,,,dd.bbdd.aa,,dd..ccdd.ccdd.dd,,.aadd."~~~"tt..dd,,,.bbdd,,,.ddbb.bbbdd.bbdddaa.
+.bbaaa.ddcc.aadd,,.ddcc.ccaaabb..ccbbaaa.,,bbddd.cccddaa.aaabb.ddcc..bbbddbb.ccaa.ddbbddd.dddaabb.ttt"..""t""t".ddaacc.,,,cc.bbdd.,,ccdd..bbaa.ccdd.dd,,.aadd.tt"""""..bbccc.bbccbbb.ddbb.cccdd.bb,,,aa.
+.bbaaa.ddcc.aadd,,.ddcc.ccaaabb..ccbbaaa.,,bbddd.cccddaa.aaabb.ddcc..bbbddbb.ccaa.ddbbddd.dddaabb.tt"".."""""tt.ddaacc.,,,cc.bbdd.,,ccdd..bbaa.ccdd.dd,,.aadd.t"t""""..bbccc.bbccbbb.ddbb.cccdd.bb,,,aa.
+........................................................................................................""ttttt.........................................................................................
+.dd,,,.ddaa.,,,ddd.aacc.dddaabb..ccaaccc.bbaaddd.ddcccbb.ddaaa.ccaa..==aaddd.aadd.ddccbbb.ppppppp.ddcc..t~~~""".bb,,ccaaccaa.aabb.ccaadd..aadd.ddcc."""t"tt"t.bbb,,dd..cc,,,.bbccbbb.ccdd.WWWrr.cccbbdd.
+.dd,,,.ddaa.,,,ddd.aacc.dddaabb..ccaaccc.bbaaddd.ddcccbb.ddaaa.ccaa..==aaddd.aadd.ddccbbb.ppppppp.ddcc..t~~~t"".bb,,ccaaccaa.aabb.ccaadd..aadd.ddcc.tt""tt"tt.bbb,,dd..cc,,,.bbccbbb.ccdd.WWWrr.cccbbdd.
+.aabbb.aacc.aaaccc.,,dd.bbb,,cc..aabbaaa.aabbaaa.bbaaacc.aaddd.aabb..==ccbbb.ddaa.aabbccc.WWWWWWW.,,bb..""t"tt".aa,,ddbbaabb.ddcc.,,ccbb..bbcc.ccbb.t~~~~""t".dddbbaa..aaddd.aabbccc.aabb.WWWrr.dddcc,,.
+.aabbb.aacc.aaaccc.,,dd.bbb,,cc..aabbaaa.aabbaaa.bbaaacc.aaddd.aabb..==ccbbb.ddaa.aabbccc.WWWWWWW.,,bb..t"""tt".aa,,ddbbaabb.ddcc.,,ccbb..bbcc.ccbb.t""t"t"t".dddbbaa..aaddd.aabbccc.aabb.WWWrr.dddcc,,.
+....................................................................................................S...................................................................................................
+.ddaaa.ccbb.ccaadd.,,bb.ttt"t""..ddbbddd.dddbbdd.aacccaa.ccddd.ccbb..ccdddaa.aabb.===aadd.bbaaccc.ddaa..aaabbcc.ddbbcc.cccdd.ccbb.cccddd..aabb.ccbb.bbdd.,,dd.bbddbbb..bbaaa.====aaa.aadd.aaadd.ccbbaaa.
+.ddaaa.ccbb.ccaadd.,,bb."""t"tt..ddbbddd.dddbbdd.aacccaa.ccddd.ccbb..ccdddaa.aabb.===aadd.bbaaccc.ddaa..aaabbcc.ddbbcc.cccdd.ccbb.cccddd..aabb.ccbb.bbdd.,,dd.bbddbbb..bbaaa.====aaa.aadd.aaadd.ccbbaaa.
+.ddaaa.ccbb.ccaadd.,,bb.""""t"t..ddbbddd.dddbbdd.aacccaa.ccddd.ccbb..ccdddaa.aabb.===aadd.bbaaccc.ddaa..aaabbcc.ddbbcc.cccdd.ccbb.cccddd..aabb.ccbb.bbdd.,,dd.bbddbbb..bbaaa.====aaa.aadd.aaadd.ccbbaaa.
+........................................................................................................................................................................................................
+........................................................................................................................................................................................................
+.WWWpp.ddbb.bbbaaa.,,dd.cccbbcc..bbcccdd.""t"t"t.cccddcc.tt""".bbdd..===bbdd.ccaa.t""t"t".""""""".cc,,..bbddbbb.==aa,,.aaccc.ddcc.bbaacc..bbaa.ccaa."t"t""t""."ttt"""..,,ddd.bbbccaa.,,,,.==ccc.,,,bbaa.
+.WWWpp.ddbb.bbbaaa.,,dd.cccbbcc..bbcccdd.""~~~"".cccddcc."""tt.bbdd..===bbdd.ccaa.""t~~~".""""t"t.cc,,..bbddbbb.==aa,,.aaccc.ddcc.bbaacc..bbaa.ccaa.""t""""t".tt""t""..,,ddd.bbbccaa.,,,,.==ccc.,,,bbaa.
+.WWWpp.ddbb.dddbbb.bbcc.dddaadd..aabbbcc.tt~~~"".aaaddaa."t~~".bbdd..===bbdd.ccaa."t"~~~".t~~~ttt.cc,,..ccaa,,,.==aa,,.bbaaa.ccbb.ddccbb..bbaa.ccaa.t~~~~""t".t~~~ttt..,,bbb.dddccaa.,,,,.==ccc.,,,bbaa.
+.WWWpp.aacc.dddbbb.bbcc.dddaadd..aabbbcc.""tt""".aaaccaa.""~~".ddaa..===aa,,.aacc.tt"t"tt."~~~"t".aadd..ccaa,,,.==ddcc.bbaaa.ccbb.ddccbb..ddcc.aabb.t~~~~"tt".t~~~"""..ddbbb.ddd,,cc.ccdd.==,,,.bbbddcc.
+.WWWpp.aacc.dddbbb.bbcc.dddaadd..aabbbcc."""t""".aaaccaa."""t".ddaa..===aa,,.aacc.""tt""".t"t""t".aadd..ccaa,,,.==ddcc.bbaaa.ccbb.ddccbb..ddcc.aabb.tt""tt"t".tt"t"t"..ddbbb.ddd,,cc.ccdd.==,,,.bbbddcc.
+.........................................................t""""..........................................................................................................................................
+.dddcc.bbcc.===ccc."""t""t""tt"..bbbaacc.,,dddcc.aaaccbb.t""tt.bbcc..,,,,,bb.ccbb.bbbddbb.bbbccdd.ddaa..aaccbbb.ccaacc.==aaa.ddbb.aabbaa..ddcc.ccbb.==cc.,,aa.bbcccbb..bbccc.dd,,,,,.aabb.ddaaa.ccaaadd.
+.dddcc.bbcc.===ccc.tt"~~~~""t""..bbbaacc.,,dddcc.aaaccbb."t""".bbcc..,,,,,bb.ccbb.bbbddbb.bbbccdd.ddaa..aaccbbb.ccaacc.==aaa.ddbb.aabbaa..ddcc.ccbb.==cc.,,aa.bbcccbb..bbccc.dd,,,,,.aabb.ddaaa.ccaaadd.
+.cccdd.aadd.===aaa.""t""""t""""..cccbbaa.,,aaabb.bbbddaa.""""".dd,,..cccbbaa.bbaa.dddaacc.cccbb,,.bbcc..bbddccc.bbddaa.==bbb.ccdd.ccaacc..aabb.aadd.==dd.bbdd.aabbbaa..,,ddd.aabbaaa.bbdd.aaccc.,,bbbaa.
+.cccdd.aadd.===aaa."ttt""""t"t"..cccbbaa.,,aaabb.bbbddaa."tt"t.dd,,..cccbbaa.bbaa.dddaacc.cccbb,,.bbcc..bbddccc.bbddaa.==bbb.ccdd.ccaacc..aabb.aadd.==dd.bbdd.aabbbaa..,,ddd.aabbaaa.bbdd.aaccc.,,bbbaa.
+........................................................................................................................................................................................................
+.""""t.ccaa.dddaaa.,,aa.bbaaccc..aaabb,,.dddaabb.cccddbb.cccaa.bb,,..bbb,,cc."tt".dd,,ccc.ccddaaa.""""..ddccbbb.ddaabb.aabbb.aabb.tt"""t..tt"t.ccbb.bbaa.aacc.bbbddcc..aaabb.dddbbdd.bbcc.cccaa.bbbddbb.
+.t~~t".ccaa.dddaaa.,,aa.bbaaccc..aaabb,,.dddaabb.cccddbb.cccaa.bb,,..bbb,,cc.t"t".dd,,ccc.ccddaaa.ttt"..ddccbbb.ddaabb.aabbb.aabb."~~"""..tttt.ccbb.bbaa.aacc.bbbddcc..aaabb.dddbbdd.bbcc.cccaa.bbbddbb.
+."~~t".ccaa.aaaddd.,,aa.dd,,ddd..dddbb,,.bbb,,cc.bbbddbb.cccdd.bb,,..ccc,,bb.t"t".cc,,ddd.aabbaaa.""""..ddccbbb.ddaabb.ddbbb.ddcc.t~~"t"..tt"t.ccbb.aacc.ddaa.bbbaadd..dddbb.dddccbb.bbcc.cccaa.bbbddcc.
+.t"t"".ddbb.aaaddd.aabb.dd,,ddd..dddaabb.bbb,,cc.bbbaa,,.bbbdd.aabb..ccc,,bb."""t.ccaaddd.aabbccc."t"t..ccaaccc.aa,,aa.ddccc.ddcc.tt"""".."""".ddaa.aacc.ddaa.,,,aadd..ddd,,.,,,ccbb.,,dd.dddcc.aaabbcc.
+."tt"".ddbb.aaabbb.aabb.dd,,ddd..dddaabb.bbb,,cc.bbbaa,,.bbbdd.aabb..ccc,,bb."t"t.ccaaddd.aabbccc."t"t..ccaaccc.aa,,aa.ddccc.ddcc.""t"""..""t".ddaa.aacc.ddaa.,,,aadd..ddd,,.,,,ccbb.,,dd.dddcc.aaabbcc.
+............cccbbb...........................................................tt"t.........................................................t"""..........................................................
+.,,,bb.ccbb.cccddd."""t.ccddaaa..ccbbbcc.===ddbb.ddbbccc.ddaaa.aabb..bbdddcc.t""t.bbbaadd.dddbbaa.ddbb..dddccaa.bbccaa.cccbb.aacc.cc,,aa..t"t".ccdd.aabb.ddcc.bbaabbb..ccaaa.,,dddcc.ccbb.===cc.ccbbb,,.
+.,,,bb.ccbb.cccddd.t""".ccddaaa..ccbbbcc.===ddbb.ddbbccc.ddaaa.aabb..bbdddcc."""t.bbbaadd.dddbbaa.ddbb..dddccaa.bbccaa.cccbb.aacc.cc,,aa..t""".ccdd.aabb.ddcc.bbaabbb..ccaaa.,,dddcc.ccbb.===cc.ccbbb,,.
+.dddaa.ddcc.dddccc.t"tt.bbddaaa..ddbbbcc.===ddbb.ddbbaaa.ddaaa.bbcc..ccdddcc."t"".bbbaadd.cccddbb.,,dd..dddbbaa.ddccaa.aaa,,.aacc.cc,,aa..t""t.ccdd.aabb.aabb.ccddccc..ccaaa.aadddaa.ddaa.===cc.ccbbb,,.
+.dddaa.ddcc.dddccc.t"tt.bbccddd..dd,,,dd.===aa,,.aaccaaa.ccbbb.bbcc..ccaaabb."""".aaaddaa.cccddbb.,,dd..cccbbcc.ddaacc.aaa,,.ddaa.bbddcc..""t".bbcc.bb,,.aabb.ccddccc..aaccc.aabbbaa.ddaa.===aa.bbaaacc.
+.dddaa.ddcc.dddccc."""".bbccddd..dd,,,dd.===aa,,.aaccaaa.ccbbb.bbcc..ccaaabb.t""".aaaddaa.cccddbb.,,dd..cccbbcc.ddaacc.aaa,,.ddaa.bbddcc.."t"t.bbcc.bb,,.aabb.ccddccc..aaccc.aabbbaa.ddaa.===aa.bbaaacc.
+........................................................................................................................................................................................................
+.dddaaddd,,.aaabbb.aacc.ccaaacc..bb,,ccc.cccaadd.dddaacc.bbbcc.ddbb..ccbbb,,."t"""t"""t"t.aaddbbb.cc,,..bbcccbb.ccaabb.aaddd.cc,,.ccddaa..bbcc.aadd.ddbb.ccdd.==ddaaa..ttt"t.dddccdd.====.ccc,,.===ccbb.
+.dddaaddd,,.aaabbb.aacc.ccaaacc..bb,,ccc.cccaadd.dddaacc.bbbcc.ddbb..ccbbb,,."""t""tt""t".aaddbbb.cc,,..bbcccbb.ccaabb.aaddd.cc,,.ccddaa..bbcc.aadd.ddbb.ccdd.==ddaaa..""""t.dddccdd.====.ccc,,.===ccbb.
+.,,,ccbbb,,.aaaddd.aacc.,,dddcc..dd,,bbb.cccbbaa.aaabbdd.bbbaa.bbaa..ccdddaa."ttt~~~~"""".bbddaaa.cc,,..aadddaa.aaddcc.aaccc.,,aa.ccddaa..bbcc.aadd.ddbb.ddcc.==ddbbb.."~~t".dddaadd.aacc.bbbcc.===ccbb.
+.,,,ccbbbdd.cccddd.bbdd.,,dddbb..ddccbbb.aaabbaa.aaabbdd.dddaa.bbaa..aadddaa.""tt~~~~"t"".bbccaaa.bbdd..aadddaa.aaddcc.,,ccc.,,aa.,,,,dd..ccdd.ddcc.bbaa.ddcc.==aabbb.."~~tt.bbbaabb.aacc.bbbcc.===,,aa.
+.,,,ccbbbdd.cccddd.bbdd.,,dddbb..ddccbbb.aaabbaa.aaabbdd.dddaa.bbaa..aadddaa."""""""""t"".bbccaaa.bbdd..aadddaa.aaddcc.,,ccc.,,aa.,,,,dd..ccdd.ddcc.bbaa.ddcc.==aabbb.."t"t".bbbaabb.aacc.bbbcc.===,,aa.
+........................................................................................................................................................................................................
+........................................................................................................................................................................................................
+.dddbb.,,,,.bbbddd.ddcc.aaddccc.."tt"tt".bbccddd.ccaaddd.cccbb.,,dd..ddccddd."tt".bbddd,,.tt""tttt"tt"..dddccbb.dd,,aa.==aaa.ddcc.ccddcc..,,aa.ddbb.==,,.aaddbbddaacc..aaa,,.,,,,,dd.ddaa.cccdd.aaabbaa.
+.dddbb.,,,,.bbbddd.ddcc.aaddccc..""~~~"t.bbccddd.ccaaddd.cccbb.,,dd..ddccddd.t"t".bbddd,,.""""t"tt"ttt..dddccbb.dd,,aa.==aaa.ddcc.ccddcc..,,aa.ddbb.==,,.aaddbbddaacc..aaa,,.,,,,,dd.ddaa.cccdd.aaabbaa.
+.aaa,,.bbcc.aaaccc.aabb.,,bbddd..ttt"t"t.ccaaccc.ddccaaa.,,,,,.bbaa..ccbbaaa."t"".ddaaabb."t"tt"t~~~~t..aaaddaa.ccbbcc.==ccc.aadd.ddbb,,..ddcc.,,aa.==cc.ccaaddccbbdd..cccaa.dddccbb.bbcc.bbbaa.dddaabb.
+.aaa,,.bbcc.aaaccc.aabb.,,bbddd..""t"""t.ccaaccc.ddccaaa.,,,,,.bbaa..ccbbaaa."""t.ddaaabb.""""tttttt""..aaaddaa.ccbbcc.==ccc.aadd.ddbb,,..ddcc.,,aa.==cc.ccaaddccbbdd..cccaa.dddccbb.bbcc.bbbaa.dddaabb.
+........................................................................................................................................................................................................
+.,,,dd.bbdd.ccddcc.ddcc.tt"t"tt..ccbbddd.ccaabbb.WWWWWrr.,,,cc.aadd..bbaaddd.ddaa.,,aaccc.dddaacc.ddaa..aaaddcc."t""tt.cccdd.,,bb.pppppp..aadd.bbcc."t"".,,aa.ddaaabb..aabbb.ccddbbb.aadd.bbbcc.aacc,,,.
+.,,,dd.bbdd.ccddcc.ddcc.t""~~~"..ccbbddd.ccaabbb.WWWWWrr.,,,cc.aadd..bbaaddd.ddaa.,,aaccc.dddaacc.ddaa..aaaddcc."t"t"t.cccdd.,,bb.pppppp..aadd.bbcc."""".,,aa.ddaaabb..aabbb.ccddbbb.aadd.bbbcc.aacc,,,.
+.cccdd.bbdd.,,aadd.ddcc.t""~~~t..ccbbddd.ddaabbb.WWWWWrr.dddcc.bbcc..dd,,ddd.ccbb.ccddaaa.bbbaacc.ddaa..aaaddcc.t""t"t.dddcc.bbaa.WWWWWW..aadd.bbcc.ttt".ccbb.ccaaabb..,,,,,.ccddaaa.aadd.bbbcc.aaccddd.
+.cccaa.aa,,.,,aadd.cc,,."""t""t..ddaabbb.ddccddd.WWWWWrr.dddbb.bbcc..dd,,aaa.ccbb.ccddaaa.bbb,,aa.bbdd..dddccbb.""t""".dddcc.bbaa.WWWWWW..,,bb.aadd.t"tt.ccbb.ccddd,,..,,,,,.aaccaaa.ccbb.aaabb.bbaaddd.
+.cccaa.aa,,.,,aadd.cc,,.t"tt"t"..ddaabbb.ddccddd.WWWWWrr.dddbb.bbcc..dd,,aaa.ccbb.ccddaaa.bbb,,aa.bbdd..dddccbb.""t"t".dddcc.bbaa.WWWWWW..,,bb.aadd."tt".ccbb.ccddd,,..,,,,,.aaccaaa.ccbb.aaabb.bbaaddd.
+................................................................................................................t"t"""..................................................................................
+."tt"".t"tt.===aaa.ccbb.bbddaaa..bbbaadd.,,ddbbb.aaddaaa.aaabb.tt"t..ddbbddd.,,aa.ddaaccc.bb,,aaa."t""..aaadd,,.""""t".===aa.bbcc.bbbddd..,,dd.ddaa.ddcc.aabbbccaaacc..bbbdd.aaaddaa.ddaa.==ccc.ccaaccc.
+."~~"".t""".===aaa.ccbb.bbddaaa..bbbaadd.,,ddbbb.aaddaaa.aaabb.t""t..ddbbddd.,,aa.ddaaccc.bb,,aaa.""""..aaadd,,."~~"tt.===aa.bbcc.bbbddd..,,dd.ddaa.ddcc.aabbbccaaacc..bbbdd.aaaddaa.ddaa.==ccc.ccaaccc.
+."~~""."""".===aaa.bb,,.aaccbbb..dddaadd.,,aaccc.aaddaaa.cccbb.tt"t..ddbbddd.ddcc.ddaabbb.bb,,aaa.t"""..dddbbaa.t~~""".===dd.ccdd.bbbaaa..ccbb.cc,,.aabb.ccbbbccaaacc..aaadd.cccddaa.ddaa.==ccc.ddbbaaa.
+."tttt."""t.===bbb.bb,,.aaccbbb..dddbbaa.ccaaccc.ccbbccc.cccaa.t"""..bbddccc.ddcc.bbddbbb.ddccbbb.t"""..dddbbaa."t"""t.===dd.ccdd.cccaaa..ccbb.cc,,.aabb.ccaaabbdddbb..aaacc.cccbbdd.ccdd.==ddd.ddbbaaa.
+."ttt"."tt".===bbb.bb,,.aaccbbb..dddbbaa.ccaaccc.ccbbccc.cccaa.""""..bbddccc.ddcc.bbddbbb.ddccbbb."t"t..dddbbaa.""tt"".===dd.ccdd.cccaaa..ccbb.cc,,.aabb.ccaaabbdddbb..aaacc.cccbbdd.ccdd.==ddd.ddbbaaa.
+.......tttt.............................................................................................................................................................................................
+.ccc,,.tt"".ccaabb.ddaa.cccbbaa..,,ccc,,.dddbbaa.ddbbaaa.==ddd.aacc..dd,,aaa.ddaa.ddccbbb.cccddaa.aabb..bbbaacc.aaddaa.""t""."t"t.====dd..ccdd.ddcc.aacc.bbcc.ddaaabb..cccaa.ttt"tt".aabb.aaddd.t"t"""".
+.ccc,,."t"t.ccaabb.ddaa.cccbbaa..,,ccc,,.dddbbaa.ddbbaaa.==ddd.aacc..dd,,aaa.ddaa.ddccbbb.cccddaa.aabb..bbbaacc.aaddaa.t"""".t""".====dd..ccdd.ddcc.aacc.bbcc.ddaaabb..cccaa.t""t"t".aabb.aaddd."ttt""".
+.ccc,,.t""".ccaabb.ddaa.cccbbaa..,,ccc,,.dddbbaa.ddbbaaa.==ddd.aacc..dd,,aaa.ddaa.ddccbbb.cccddaa.aabb..bbbaacc.aaddaa.""""".""t".====dd..ccdd.ddcc.aacc.bbcc.ddaaabb..cccaa."t"""tt.aabb.aaddd.""t"t"t.
+........................................................................................................................................................................................................
+."tt"t.aacc.cc,,aa.tt"".dddccdd..""""""".tttt"ttt"""tt"".dddaa.,,dd..dd,,aaa.bbdd.aaccddd.bbbddaa.ccbb..""t"t"".bbccbb.bbbdd.ddaa.bbbccc..ccaa.aa,,.ddaa.ddcc.bbaaccc..""""t.=====aa."t"t.bbbcc.cccddbb.
+.""""t.aacc.cc,,aa."t"".dddccdd..tt"t""".tt~~~~ttttt"""".dddaa.,,dd..dd,,aaa.bbdd.aaccddd.bbbddaa.ccbb..t""tt"".bbccbb.bbbdd.ddaa.bbbccc..ccaa.aa,,.ddaa.ddcc.bbaaccc..""ttt.=====aa.""t".bbbcc.cccddbb.
+."~~"t.ccaa.aabbdd.tttt.bbbddaa..""~~~"t.tt"""ttttt"t""".cccdd.ccaa..ccbbccc.,,aa.ddaabbb.dddaacc.bbcc..t~~~t"".ddbbdd.aaa,,.ccdd.ccc,,,..ddcc.bbaa.cc,,.ccdd.ccddaaa.."~~"t.=====cc.ttt".aaa,,.dddccaa.
+.t"t"".ccaa.aabbdd.t"t".bbbddaa.."""t""t.ttt""tt"t""""tt.cccdd.ccaa..ccbbccc.,,aa.ddaabbb.dddaacc.bbcc.."tt"""".ddbbdd.aaa,,.ccdd.ccc,,,..ddcc.bbaa.cc,,.ccdd.ccddaaa.."tt"t.=====cc."""".aaa,,.dddccaa.
+........................................................................................................................................................................................................
+........................................................................................................................................................................................................
+.cc,,,.dd,,.aaaccc.""t".ccdddaa..ccaaccc.====bbb.aaccaaa.bbaaa.aa,,..dddaacc.ccaa.,,,,,bb.""""""t."ttt..aaccaaa.ddccbb."""t"t""t".ccbbdd..aadd.ddcc.aadd.ccaa.ddbbddd..bbaaa.bbaaacc.bbcc.aaddd.aaaddcc.
+.cc,,,.dd,,.aaaccc."""".ccdddaa..ccaaccc.====bbb.aaccaaa.bbaaa.aa,,..dddaacc.ccaa.,,,,,bb.""~~~t"."t""..aaccaaa.ddccbb.tttt""ttt".ccbbdd..aadd.ddcc.aadd.ccaa.ddbbddd..bbaaa.bbaaacc.bbcc.aaddd.aaaddcc.
+.aaddd.bbcc.cccbbb.""t".aabbbcc..ddbbddd.====ccc.,,ddccc.aaccc.ccbb..bbbddaa.ddbb.dddaa,,."t"tt"".""t"..ccaabbb.,,bbaa.t""t~~~~"".aaddbb..bbaa.bbdd.ccaa.aa,,.bbaaccc..aabbb.ccbbbaa.ccdd.bbccc.bbb,,dd.
+.aaddd.bbcc.cccbbb."""t.aabbbcc..ddbbddd.====ccc.,,ddccc.aaccc.ccbb..bbbddaa.ddbb.dddaa,,.""t""tt."tt"..ccaabbb.,,bbaa.""""""tttt.aaddbb..bbaa.bbdd.ccaa.aa,,.bbaaccc..aabbb.ccbbbaa.ccdd.bbccc.bbb,,dd.
+..................."""".................................................................................................................................................................................
+.""t"".ttt".ddaadd."""".aacccbb..bbddd,,.cccaabb.bbbddcc.bbbaa.aadd..==ddccc.ddcc.ddbbbaa.""""tt".aabb..dd,,bbb.ddaadd.cccbb.ddbb.ccddcc..tttt.cc,,.ddbb.ccdd.,,aaddd..aaccc."""""t".ddbb.dddaa.""""""t.
+."""tt.tt"".ddaadd.t""".aacccbb..bbddd,,.cccaabb.bbbddcc.bbbaa.aadd..==ddccc.ddcc.ddbbbaa.t~~~""".aabb..dd,,bbb.ddaadd.cccbb.ddbb.ccddcc..""t".cc,,.ddbb.ccdd.,,aaddd..aaccc.""~~~t".ddbb.dddaa."t"t""".
+.t"~~t.t"t".aabbaa."t"t.aacccaa..ddaaacc.dddaabb.bbbddcc.bbbaa.ccaa..==ddbbb.aadd.cc,,,,,."~~~tt".ccaa..dd,,bbb.ddaabb.dddbb.ddbb.bbaacc.."t"t.cc,,.aadd.ccdd.,,aaccc..aabbb."t~~~"".aadd.dddaa.ttt~~~t.
+.tt~~t."tt".aabbaa."""".cc,,,aa..ddaaacc.dddbbaa.cccbbaa.cccdd.ccaa..==ccbbb.aadd.cc,,,,,."tt"""".ccaa..bbddaaa.ccddbb.dddaa.bbcc.bbaabb.."""t.bbdd.aadd.bb,,.ddbbccc..ddbbb."t"t""".aadd.cccdd.t"t~~~".
+."t""t."""".aabbaa."t"".cc,,,aa..ddaaacc.dddbbaa.cccbbaa.cccdd.ccaa..==ccbbb.aadd.cc,,,,,.t"t"""t.ccaa..bbddaaa.ccddbb.dddaa.bbcc.bbaabb..t""t.bbdd.aadd.bb,,.ddbbccc..ddbbb."t""t"".aadd.cccdd."""t"t".
+................................................................................................................................................................................................"t"t""".
+.,,,,,.bbcc.dddaaa.ddbb.cc,,bbb..aaccddd.,,,ccbb.bbddbbb.bbddd.ddcc..ddccc,,.aabb.bbddccc.ccdddaa.ddbb..,,aaddd.aaabbb.""t"".ccaa.aaabbb..==,,.ccdd.t""t.ccdd.aadddcc..ddccc.""""t"t.aadd.bbbaa.t""tt"t.
+.,,,,,.bbcc.dddaaa.ddbb.cc,,bbb..aaccddd.,,,ccbb.bbddbbb.bbddd.ddcc..ddccc,,.aabb.bbddccc.ccdddaa.ddbb..,,aaddd.aaabbb.tt""".ccaa.aaabbb..==,,.ccdd.""t".ccdd.aadddcc..ddccc."~~~"tt.aadd.bbbaa.t"t"""".
+.aabbb.ccaa.bbbddd.bbdd.bbddaaa..bb,,aaa.ddd,,aa.ddccaaa.,,ccc.aabb..,,aaabb.bbdd.,,aabbb.aacccdd.bbcc..ccbbccc.bbbaaa.t"""t.ddcc.dddaaa..==cc.aabb."t"".bb,,.ddbbb,,..aaddd.t""tt"".bbcc.ccc,,."t"t"tt.
+.aabbb.ccaa.bbbddd.bbdd.bbddaaa..bb,,aaa.ddd,,aa.ddccaaa.,,ccc.aabb..,,aaabb.bbdd.,,aabbb.aacccdd.bbcc..ccbbccc.bbbaaa.ttt"".ddcc.dddaaa..==cc.aabb."""".bb,,.ddbbb,,..aaddd.tt"""tt.bbcc.ccc,,.t"""""".
+.......................................................................................................................tt~~"............................................................................
+.ccbbb."tt".ddaabb.ddcc.bbdddaa..bbbaabb.ccaaadd.dddbb,,.""t"".ddaa..,,bbb,,.ddcc.ccaaccc.bb,,ddd.bbaa..ddbbbdd.ddbb,,.t"~~".aa,,.ddaadd..ccdd.bbdd.tt"".bbdd.,,dddcc..aaadd."tt"tt".t""".""ttt.dd,,,dd.
+.ccbbb.""t".ddaabb.ddcc.bbdddaa..bbbaabb.ccaaadd.dddbb,,."""tt.ddaa..,,bbb,,.ddcc.ccaaccc.bb,,ddd.bbaa..ddbbbdd.ddbb,,.tt""t.aa,,.ddaadd..ccdd.bbdd.t""".bbdd.,,dddcc..aaadd.t"t~~~t.ttt".""""".dd,,,dd.
+.ddaaa.t"tt.bbccdd.aadd.aabbbdd..dddcc,,.bbaaadd.aaabb,,.""~~".ddaa..aa,,,,,.ddcc.ccaaccc.ddccaaa.bbaa..aadddcc.,,dd,,."t"t".aa,,.bbccbb..ccdd.cc,,.""t".bbdd.,,aaadd..aaacc."""~~~".t"tt."~~"".cc,,,bb.
+.ddaaa."""".bbccdd.aadd.aabbbdd..dddcc,,.bbddd,,.aaa,,dd.""~~".ccbb..aa,,,bb.ccaa.ddbbaaa.ddccaaa.ddcc..aadddcc.,,ddbb.""""".ccaa.bbccbb..dd,,.cc,,.tt"".ddaa.ddaaadd..bbbcc."tt"""t.ttt".t~~"".ccaaabb.
+.ddaaa.t"tt.aabbcc.aadd.aabbbdd..dddcc,,.bbddd,,.aaa,,dd.t"t"t.ccbb..aa,,,bb.ccaa.ddbbaaa.ddccaaa.ddcc..aadddcc.,,ddbb."tttt.ccaa.bbccbb..dd,,.cc,,."tt".ddaa.ddaaadd..bbbcc.t"""t"t.tt""."t""t.ccaaabb.
+............aabbcc...................................................................................................................................................................ttt".""""".........
+.dd,,,.ccaa.ccaabb.aabb.bbddccc..bbddccc.cccddbb.,,,bbcc.ccc,,.bbaa..bbaaa,,.ddaa.ddaaadd.ccaaacc.ccbb..cccbb,,.ddaacc.cccbb.ddbb.""t"""..ddcc.ccaa.==dd.aacc.""""ttt..aaacc.ccddccc."""t."tt"".cccddbb.
+.dd,,,.ccaa.ccaabb.aabb.bbddccc..bbddccc.cccddbb.,,,bbcc.ccc,,.bbaa..bbaaa,,.ddaa.ddaaadd.ccaaacc.ccbb..cccbb,,.ddaacc.cccbb.ddbb."t"~~"..ddcc.ccaa.==dd.aacc.t""""t"..aaacc.ccddccc."tt".""t"t.cccddbb.
+.bb,,,.aadd.bbccdd.bb,,.aaccddd..aabbddd.dddaa,,.cccaadd.dddaa.ddbb..aacccaa.aabb.ccbbbaa.dd,,,aa.ddcc..dddaacc.aaccdd.aaadd.bbaa.ttt"t"..ccaa.dd,,.==aa.cc,,."~~~ttt..bbbaa.bbcc,,,.tttt."t""t.bbb,,,,.
+.bb,,,.aadd.bbccdd.bb,,.aaccddd..aabbddd.dddaa,,.cccaadd.dddaa.ddbb..aacccaa.aabb.ccbbbaa.dd,,,aa.ddcc..dddaacc.aaccdd.aaadd.bbaa."ttttt..ccaa.dd,,.==aa.cc,,.""""t""..bbbaa.bbcc,,,.t""t.ttttt.bbb,,,,.
+........................................................................................................................................................................................................
+........................................................................................................................................................................................................
+.===dd.,,aa.ddaadd.====.aaadd,,..cc,,,bb.dd,,,aa.ccbbb,,.aaddd.bbcc..bbaaabb.ccbb.""t""t".rrWWWWW.t"t"..===aadd."t"""t.dddaa.====.,,ddbb..ccaa.ddbb.ddcc.aabb.dddaacc..===bb.bbbddbb.bb,,.bbaaa.aaddbbb.
+.===dd.,,aa.ddaadd.====.aaadd,,..cc,,,bb.dd,,,aa.ccbbb,,.aaddd.bbcc..bbaaabb.ccbb.""""t"".rrWWWWW.""""..===aadd."~~"tt.dddaa.====.,,ddbb..ccaa.ddbb.ddcc.aabb.dddaacc..===bb.bbbddbb.bb,,.bbaaa.aaddbbb.
+.===dd.bbdd.ddccaa.aa,,.aaabbdd..ccaaabb.dd,,,dd.ccbbbdd.aa,,,.ddaa..bbaaadd.aadd.t"""""".rrWWWWW.""""..===bbaa."~~""".cccaa.,,,,.,,ddbb..aabb.bbdd.ddcc.aabb.dddbbaa..===dd.bbbddbb.ccaa.bbaaa.bbaabbb.
+.===cc.bbdd.,,ccaa.aa,,.dddbbdd..ddaaadd.bbaaadd.bb,,,dd.cc,,,.ddaa..ccbbbdd.aadd.t"tt""".rrWWWWW.tttt..===bbaa."t""t".cccdd.,,,,.aaccdd..aabb.bbdd.aadd.bbaa.cccbbaa..===dd.ddd,,aa.ccaa.aaddd.bbaaccc.
+.===cc.bbdd.,,ccaa.aa,,.dddbbdd..ddaaadd.bbaaadd.bb,,,dd.cc,,,.ddaa..ccbbbdd.aadd.t"t"t"".rrWWWWW."t""..===bbaa."""""t.cccdd.,,,,.aaccdd..aabb.bbdd.aadd.bbaa.cccbbaa..===dd.ddd,,aa.ccaa.aaddd.bbaaccc.
+.................................................................................."""t"""...............................................................................................................
+.rrWWW.bbdd.bbb,,,.ddaa.aa,,aaa..bbbddaa.aaaddaa.cccbbcc.aaacc.ccdd..cccbbaa.ddcc.ttt"t"".bbdddbb.ddbb..,,cccbb.cccddd.ddaaa.==cc.dd,,aa..aa,,.==aa."ttt.bbcc.aaccc,,..ddbbb.bbbccbb.ddaa.bbb,,.rrWWWWW.
+.rrWWW.bbdd.bbb,,,.ddaa.aa,,aaa..bbbddaa.aaaddaa.cccbbcc.aaacc.ccdd..cccbbaa.ddcc."""~~~".bbdddbb.ddbb..,,cccbb.cccddd.ddaaa.==cc.dd,,aa..aa,,.==aa.t"t".bbcc.aaccc,,..ddbbb.bbbccbb.ddaa.bbb,,.rrWWWWW.
+.rrWWW.aacc.cccbbb.ccdd.ccbb,,,..cccaabb.ddd,,bb.aaaccdd.bbbaa.,,,,..bbbdd,,.ccaa.tt"~~~".cc,,,dd.bb,,..ccddd,,.aaabbb.aaddd.==dd.aaddcc..ddcc.==bb.t""t.,,,,.bbaaadd..aaccc.dddbb,,.ccbb.ccc,,.rrWWWWW.
+.rrWWW.aacc.cccbbb.ccdd.ccbb,,,..cccaabb.ddd,,bb.aaaccdd.bbbaa.,,,,..bbbdd,,.ccaa."t"t""".cc,,,dd.bb,,..ccddd,,.aaabbb.aaddd.==dd.aaddcc..ddcc.==bb.t""".,,,,.bbaaadd..aaccc.dddbb,,.ccbb.ccc,,.rrWWWWW.
+........................................................................................................................................................................................................

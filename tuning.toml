@@ -16,15 +16,15 @@ skid = "#2a283838"        # skid marks on the ground, translucent
 # Left and Right steer, Space or Z the handbrake. Speeds are pixels a second;
 # the truck is 60 pixels long.
 [truck]
-accel = 170.0             # pixels per second squared, on the throttle
+accel = 200.0             # pixels per second squared, on the throttle
 brake = 420.0             # pixels per second squared, braking either way
 reverse_accel = 140.0     # pixels per second squared, in reverse
-max_speed = 340.0         # the fastest forward
+max_speed = 400.0         # the fastest forward
 max_reverse = 110.0       # the fastest in reverse
 turn_rate = 2.2           # radians per second at full steer
 turn_speed = 120.0        # the speed at which the steer is full: slower turns less
-pivot = 16.0              # pixels behind the middle the truck turns about; 0 turns on the spot
-grip = 6.0                # sideways speed lost per second: lower slides more
+pivot = 12.0              # pixels behind the middle the truck turns about; 0 turns on the spot
+grip = 8.0                # sideways speed lost per second: lower slides more
 drag = 0.25               # speed lost per second, as a share
 roll = 24.0               # pixels per second squared lost to the road, so a coasting truck stops
 handbrake_grip = 1.2      # the grip while the handbrake is held

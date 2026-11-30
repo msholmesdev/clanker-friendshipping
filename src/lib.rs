@@ -1,6 +1,6 @@
-//! FriendShipping IO. So far it is build step 2 of `docs/design.md`, driving:
-//! one truck on an open lot with a few blocks of buildings that stop it, and a
-//! camera that follows it.
+//! FriendShipping IO. So far it is build step 3 of `docs/design.md`, the city
+//! as data: one truck drives through a city read from `assets/city.map`, whose
+//! buildings stop it, a camera follows it, and a minimap shows the whole city.
 //!
 //! Up is the throttle, Down the brake and then reverse, Left and Right steer,
 //! `a` is the handbrake and `b` changes the palette.
@@ -11,12 +11,13 @@
 //! - [`truck`]: how a truck drives, its one step from an `Input`, and its skid
 //!   marks.
 //! - [`collide`]: a turned box against a solid rectangle.
-//! - [`lot`]: the lot of step 2, what on it is solid, and the order it is drawn in.
+//! - [`city`]: the city from its map: blocks, buildings, parks, sites, roads
+//!   and their lines, what is solid, and the minimap.
 //! - [`street`]: the street screen of step 1, the reference for the look.
 
+pub mod city;
 pub mod collide;
 pub mod look;
-pub mod lot;
 pub mod palette;
 pub mod street;
 pub mod truck;
@@ -26,6 +27,7 @@ use std::f32::consts::PI;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use city::{City, MINIMAP, MINIMAP_ROOM, SiteKind};
 use look::{Look, Style};
 use palette::{Family, PaletteName, Palettes};
 use truck::{MAX_SKIDS, Skids, Truck, TruckTuning};
@@ -47,6 +49,10 @@ pub const SPEED_SCALE: u32 = 4;
 /// The player's truck: its cab's family, and its id in the draw list.
 pub const PLAYER_CAB: Family = Family::Terracotta;
 pub const PLAYER: u32 = 0;
+
+/// How far past a truck's box a step looks for solids: more than a step's
+/// move and a push out of a wall.
+const NEAR: f32 = city::CELL;
 
 /// The numbers a person tunes while watching.
 ///
@@ -97,9 +103,18 @@ impl Default for Tuning {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    /// The truck hit a building or the lot's edge at this many pixels a second.
+    /// The truck hit a building, a pond or the city's edge at this many pixels a
+    /// second.
     Bumped { speed: f32 },
     PaletteChanged { palette: PaletteName },
+}
+
+/// What stands up from the ground, in the order it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    Building(usize),
+    Tree(usize),
+    Truck,
 }
 
 /// The whole state of the game.
@@ -107,12 +122,14 @@ pub enum Event {
 pub struct World {
     pub rng: Rng,
     pub tuning: Tuning,
+    /// The city, which a state holds as its map.
+    pub city: City,
     /// The style and the palette on screen.
     pub style: Style,
     pub palette: PaletteName,
     pub truck: Truck,
     pub skids: Skids,
-    /// The top-left of the view, in the lot's world.
+    /// The top-left of the view, in the city.
     pub camera: Vec2,
     /// Pixels the truck has driven, and the bumps it has had.
     pub distance: f32,
@@ -122,6 +139,26 @@ pub struct World {
 }
 
 impl World {
+    /// A world in a city other than the game's, its truck parked at the city's
+    /// start facing east: for a test on a map of its own.
+    pub fn in_city(seed: u64, tuning: Tuning, city: City) -> World {
+        let mut world = World {
+            rng: Rng::new(seed),
+            style: tuning.style,
+            palette: tuning.palette,
+            truck: Truck::parked(city.start, 0.0),
+            city,
+            skids: Skids::default(),
+            camera: Vec2::ZERO,
+            distance: 0.0,
+            bumps: 0,
+            prev_input: Input::NONE,
+            tuning,
+        };
+        world.camera = world.camera_target();
+        world
+    }
+
     /// The style and the palette on screen, as the draw functions take them.
     pub fn look(&self) -> Look<'_> {
         Look {
@@ -131,19 +168,42 @@ impl World {
         }
     }
 
-    /// The farthest the view's top-left may go, so it never shows past the lot.
-    pub fn camera_reach() -> Vec2 {
+    /// The farthest the view's top-left may go, so it never shows past the city.
+    pub fn camera_reach(&self) -> Vec2 {
         let (width, height) = Self::CANVAS_SIZE;
-        vec2(lot::WORLD.w - width as f32, lot::WORLD.h - height as f32)
+        let world = self.city.world;
+        vec2((world.w - width as f32).max(0.0), (world.h - height as f32).max(0.0))
     }
 
     /// Where the view wants to be: the truck in the middle, a little ahead of
-    /// it, and never past the lot's edge.
+    /// it, and never past the city's edge.
     pub fn camera_target(&self) -> Vec2 {
         let (width, height) = Self::CANVAS_SIZE;
         let half = vec2(width as f32 / 2.0, height as f32 / 2.0);
         let ahead = self.truck.pos + self.truck.velocity * self.tuning.camera.look_ahead;
-        clamp_camera(ahead - half)
+        self.clamp_camera(ahead - half)
+    }
+
+    /// A view's top-left held inside the city.
+    fn clamp_camera(&self, at: Vec2) -> Vec2 {
+        let reach = self.camera_reach();
+        vec2(at.x.clamp(0.0, reach.x), at.y.clamp(0.0, reach.y))
+    }
+
+    /// What the canvas shows of the city.
+    pub fn view(&self) -> Rect {
+        let (width, height) = Self::CANVAS_SIZE;
+        Rect::new(self.camera.x, self.camera.y, width as f32, height as f32)
+    }
+
+    /// The solids a step of the truck may meet.
+    pub fn solids_near_truck(&self) -> Vec<Rect> {
+        self.city.solids_near(look::grow(self.truck.body().bounds(), NEAR))
+    }
+
+    /// The site whose yard the truck's middle is in, if any.
+    pub fn in_yard(&self) -> Option<&city::Site> {
+        self.city.sites.iter().find(|site| site.yard.contains(self.truck.pos))
     }
 
     /// Whether the truck's brake lights are on: it brakes, or the handbrake is held.
@@ -153,26 +213,50 @@ impl World {
         input.a || (input.down && along > truck::STILL) || (input.up && along < -truck::STILL)
     }
 
-    fn draw_lot(&self, d: &mut DrawList) {
+    /// The buildings, the trees and the truck in view, from the back to the
+    /// front: by the line where each meets the ground, north first, and east
+    /// first in a row. In the top-down style a roof and a crown lean up and to
+    /// the right, over what is north and east of them.
+    pub fn standing_order(&self) -> Vec<Standing> {
+        let (buildings, trees) = self.city.standing_in(self.view());
+        let truck_foot = (self.truck.body().corners().into_iter())
+            .map(|corner| corner.y)
+            .fold(f32::MIN, f32::max);
+        let mut order: Vec<(f32, f32, Standing)> = Vec::new();
+        for id in buildings {
+            let rect = self.city.buildings[id].rect;
+            order.push((rect.bottom(), rect.x, Standing::Building(id)));
+        }
+        for id in trees {
+            let pos = self.city.trees[id].0;
+            order.push((pos.y, pos.x, Standing::Tree(id)));
+        }
+        order.push((truck_foot, self.truck.pos.x, Standing::Truck));
+        order.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
+        order.into_iter().map(|(_, _, standing)| standing).collect()
+    }
+
+    fn draw_city(&self, d: &mut DrawList) {
         let look = self.look();
         let p = look.palette;
+        d.clear(p.road);
         d.camera(self.camera);
-        lot::draw_ground(d, &look);
+        self.city.draw_ground(d, &look, self.view());
         for line in self.skids.lines() {
             if line.len() >= 2 {
                 d.stroke(&line, 3.0, self.tuning.skid).tag("skid", 0);
             }
         }
-        for standing in lot::standing_order(&self.truck) {
+        for standing in self.standing_order() {
             match standing {
-                lot::Standing::Building(id) => {
-                    look.building(d, &lot::BUILDINGS[id], id as u32);
+                Standing::Building(id) => {
+                    look.building(d, &self.city.buildings[id], id as u32);
                 }
-                lot::Standing::Tree(id) => {
-                    let (pos, radius) = lot::TREES[id];
+                Standing::Tree(id) => {
+                    let (pos, radius) = self.city.trees[id];
                     look.tree(d, pos, radius, id as u32);
                 }
-                lot::Standing::Truck => {
+                Standing::Truck => {
                     let truck = &self.truck;
                     look.truck(d, truck.pos, truck.heading, PLAYER_CAB, p.dropoff, PLAYER);
                     if self.braking() {
@@ -181,8 +265,8 @@ impl World {
                 }
             }
         }
-        // The solids and the truck's box, in the debug layer, for `--overlay`.
-        for solid in lot::solids() {
+        // The solids near the truck and its box, in the debug layer, for `--overlay`.
+        for solid in self.solids_near_truck() {
             d.debug().rect_outline(solid, Color::LIME);
         }
         let corners = self.truck.body().corners();
@@ -204,12 +288,23 @@ impl World {
         }
     }
 
-    /// The HUD: where the game is at the top, the speed and the keys at the bottom.
+    /// Where the minimap's frame is: the top-right corner of the canvas.
+    pub fn minimap_frame() -> Rect {
+        let side = MINIMAP + MINIMAP_ROOM * 2.0;
+        Rect::new(Self::CANVAS_SIZE.0 as f32 - HUD_MARGIN - side, HUD_MARGIN, side, side)
+    }
+
+    /// The HUD: where the game is at the top, the minimap at the top right, the
+    /// speed and the keys at the bottom.
     fn draw_hud(&self, d: &mut DrawList) {
-        let palette = self.tuning.palettes.get(self.palette);
+        let look = self.look();
+        let palette = look.palette;
         let (ink, paper) = (palette.ink, palette.ink_text);
         let height = Self::CANVAS_SIZE.1 as f32;
-        let title = format!("LOT - {}", palette.name);
+        let title = match self.in_yard() {
+            Some(site) => format!("{} - {}", site.label(), palette.name),
+            None => format!("CITY - {}", palette.name),
+        };
         label(d, vec2(HUD_MARGIN, HUD_MARGIN), &title, HUD_SCALE, ink, paper, 0);
         let speed = format!("{:3.0}", self.truck.speed());
         let bottom = height - HUD_MARGIN - label_height(SPEED_SCALE);
@@ -220,13 +315,8 @@ impl World {
             height - HUD_MARGIN - label_height(HUD_SCALE),
         );
         label(d, keys_at, keys, HUD_SCALE, ink, paper, 4);
+        self.city.draw_minimap(d, &look, Self::minimap_frame(), self.view(), self.truck.pos);
     }
-}
-
-/// A view's top-left held inside the lot.
-fn clamp_camera(at: Vec2) -> Vec2 {
-    let reach = World::camera_reach();
-    vec2(at.x.clamp(0.0, reach.x), at.y.clamp(0.0, reach.y))
 }
 
 /// The size of a HUD label round text of a scale: a pill, the text inside it
@@ -259,30 +349,27 @@ impl Game for World {
     const FILL_WINDOW: bool = true;
     const WINDOW_DRAW_MAX: (u32, u32) = WINDOW_DRAW_MAX;
 
-    /// Every file in `assets/`, by its path from that folder,
-    /// embedded with `include_bytes!`. A test fails on a file there that this list
-    /// leaves out. None yet: the lot is drawn from code.
-    const ASSETS: &'static [AssetFile<'static>] = &[];
+    /// Every file in `assets/`, by its path from that folder, embedded with
+    /// `include_bytes!`. A test fails on a file there that this list leaves out.
+    /// The game draws the city from code; the palette is only the colors the
+    /// map has on `cargo sim assets`'s sheet.
+    const ASSETS: &'static [AssetFile<'static>] = &[
+        AssetFile {
+            name: "palette.txt",
+            bytes: include_bytes!("../assets/palette.txt"),
+        },
+        AssetFile {
+            name: "city.map",
+            bytes: include_bytes!("../assets/city.map"),
+        },
+    ];
 
     type Tuning = Tuning;
     type Event = Event;
     type Frame = DrawList;
 
     fn new(seed: u64, tuning: Tuning) -> Self {
-        let mut world = World {
-            rng: Rng::new(seed),
-            style: tuning.style,
-            palette: tuning.palette,
-            truck: Truck::parked(lot::START, 0.0),
-            skids: Skids::default(),
-            camera: Vec2::ZERO,
-            distance: 0.0,
-            bumps: 0,
-            prev_input: Input::NONE,
-            tuning,
-        };
-        world.camera = world.camera_target();
-        world
+        World::in_city(seed, tuning, City::load())
     }
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
@@ -293,9 +380,10 @@ impl Game for World {
                 palette: self.palette,
             });
         }
+        let solids = self.solids_near_truck();
         let tuning = &self.tuning.truck;
         let from = self.truck.pos;
-        let hit = truck::drive(&mut self.truck, input, tuning, &lot::solids());
+        let hit = truck::drive(&mut self.truck, input, tuning, &solids);
         if let Some(speed) = hit.filter(|&speed| speed >= tuning.bump_speed) {
             self.bumps += 1;
             events.push(Event::Bumped { speed });
@@ -303,12 +391,13 @@ impl Game for World {
         self.skids.mark(&self.truck, input.a, tuning);
         self.distance += (self.truck.pos - from).length();
         let follow = (self.tuning.camera.follow * DT).min(1.0);
-        self.camera = clamp_camera(self.camera + (self.camera_target() - self.camera) * follow);
+        let target = self.camera_target();
+        self.camera = self.clamp_camera(self.camera + (target - self.camera) * follow);
         self.prev_input = *input;
     }
 
     fn draw(&self, d: &mut DrawList) {
-        self.draw_lot(d);
+        self.draw_city(d);
         self.draw_hud(d);
     }
 
@@ -339,8 +428,8 @@ impl Game for World {
                 truck.heading
             ));
         }
-        let solids = lot::solids();
-        if let Some(solid) = (solids.iter()).find(|&&solid| collide::way_out(&truck.body(), solid).is_some()) {
+        let body = truck.body();
+        if let Some(solid) = (self.solids_near_truck().into_iter()).find(|&solid| collide::way_out(&body, solid).is_some()) {
             return Err(format!(
                 "the truck at ({}, {}) facing {} is inside the solid {solid:?}",
                 truck.pos.x, truck.pos.y, truck.heading
@@ -353,7 +442,7 @@ impl Game for World {
                 truck.speed()
             ));
         }
-        let reach = Self::camera_reach();
+        let reach = self.camera_reach();
         let camera = self.camera;
         if !(0.0..=reach.x).contains(&camera.x) || !(0.0..=reach.y).contains(&camera.y) {
             return Err(format!(
@@ -367,12 +456,14 @@ impl Game for World {
         Ok(())
     }
 
-    /// Top speed, a slide, a bump, and the dock in the lot's far corner.
+    /// Top speed, a slide, a bump, a pickup's yard and a drop-off's.
     fn goals(&self, goals: &mut Goals) {
         let truck = &self.truck;
         goals.reach("top_speed", truck.speed() > self.tuning.truck.max_speed * 0.95);
         goals.reach("slide", truck.slide() > self.tuning.truck.skid_speed);
         goals.reach("bump", self.bumps > 0);
-        goals.reach("dock", (truck.pos - lot::DOCK).length() < 40.0);
+        let yard = self.in_yard().map(|site| site.kind);
+        goals.reach("pickup_yard", yard == Some(SiteKind::Pickup));
+        goals.reach("dropoff_yard", yard == Some(SiteKind::Dropoff));
     }
 }

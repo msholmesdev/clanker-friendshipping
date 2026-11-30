@@ -1,4 +1,4 @@
-//! How long a frame takes to draw: the lot the game shows, and the step-1
+//! How long a frame takes to draw: the city the game shows, and the step-1
 //! street drawn 1 to 8 times over for a frame with more on it. It asserts
 //! nothing and is ignored by `cargo test`, since a time depends on the machine.
 //! Run it in a release build and read what it prints:
@@ -78,28 +78,32 @@ fn street_frame(style: Style, load: u32) -> DrawList {
     list
 }
 
-/// The lot in a style, as the game draws it after a slide with the handbrake,
+/// The city in a style, as the game draws it after a slide with the handbrake,
 /// so with skid marks and brake lights.
-fn lot_frame(style: Style) -> DrawList {
+fn city_frame(style: Style) -> DrawList {
+    let mut list = DrawList::new();
+    city_world(style).draw(&mut list);
+    list
+}
+
+fn city_world(style: Style) -> World {
     let tuning = Tuning {
         style,
         ..Tuning::default()
     };
-    let script = Script::parse_inline("up:150 up+right+a:30").expect("a valid inline script");
+    let script = Script::parse_inline("up:100 up+right+a:20").expect("a valid inline script");
     let mut world = World::new(1, tuning);
     for frame in 0..script.len() {
         world.step(&script.input_at(frame), &mut Vec::new());
     }
-    let mut list = DrawList::new();
-    world.draw(&mut list);
-    list
+    world
 }
 
 /// Every frame measured: its name and its list.
 fn frames() -> Vec<(String, DrawList)> {
     let mut frames = Vec::new();
     for style in [Style::Flat, Style::TopDown] {
-        frames.push((format!("{} lot", style.label()), lot_frame(style)));
+        frames.push((format!("{} city", style.label()), city_frame(style)));
         for load in [1, 2, 4, 8] {
             let name = format!("{} street x{load}", style.label());
             frames.push((name, street_frame(style, load)));
@@ -115,6 +119,39 @@ fn the_time_to_draw_a_frame() {
     println!("{:<22} {:>9} {:>9}", "frame", "commands", "pixels ms");
     for (name, list) in frames() {
         println!("{:<22} {:>9} {:>9.2}", name, list.len(), raster_ms(&list));
+    }
+}
+
+#[test]
+#[ignore = "a measurement: run it in release with --ignored --nocapture"]
+fn the_time_to_step_the_city_and_make_its_list() {
+    println!("the middle of {RUNS} frames: a step, and the draw list the city makes");
+    for style in [Style::Flat, Style::TopDown] {
+        let world = city_world(style);
+        let input = Input {
+            up: true,
+            ..Input::NONE
+        };
+        let step_ms = median_ms(|| {
+            let mut world = world.clone();
+            world.step(&input, &mut Vec::new());
+            std::hint::black_box(world);
+        });
+        let clone_ms = median_ms(|| {
+            std::hint::black_box(world.clone());
+        });
+        let list_ms = median_ms(|| {
+            let mut list = DrawList::new();
+            world.draw(&mut list);
+            std::hint::black_box(list);
+        });
+        println!(
+            "{:<10} step {:.3} ms (with a clone of the world, {:.3} ms), list {:.3} ms",
+            style.label(),
+            step_ms,
+            clone_ms,
+            list_ms
+        );
     }
 }
 

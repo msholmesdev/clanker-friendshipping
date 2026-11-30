@@ -5,12 +5,14 @@ Written 2026-11-29 from the owner's design reference of 2026-11-28, which was dr
 ## Status
 
 - Step 1, one street screen, is done, 2026-11-30: the owner chose the **top-down** style. "Step 1: what was built and what it costs" has its numbers.
-- Step 2, driving, is built, 2026-11-30: `cargo play` drives one truck on an open lot of 2560 × 1600 with nine solid buildings, and the view follows it. Up is the throttle, Down the brake and then reverse, Left and Right steer, Space or Z the handbrake, X the palette. "Step 2: what was built" below says how it drives.
-- Step 2 is not done: the owner has not driven it and tuned the feel, in `tuning.toml`'s `[truck]` and `[camera]`, which `cargo play` applies as the file is saved. `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of 10 s and 300 of a minute; in the longer ones the truck slid in 112 and hit a building or the edge in 96.
-- The game no longer shows the step-1 street. `src/street.rs` stays as the reference for the look, and the flat style stays in `src/look.rs`, reachable only by `style = "flat"` in `tuning.toml`.
-- A top-down frame of the lot takes 1.3 ms natively, and 2.4 ms when a window draws it at 1920 × 1080 (A108).
-- Every frame must stay one the window can scale: see "The look on the engine". `tests/lot.rs` fails on a frame that does not.
-- Next: the owner drives and tunes; then step 3, the city as data.
+- Step 2, driving, is built, 2026-11-30: one truck drives, first on an open lot of 2560 × 1600 with nine solid buildings and now in the city of step 3, and the view follows it. Up is the throttle, Down the brake and then reverse, Left and Right steer, Space or Z the handbrake, X the palette. "Step 2: what was built" below says how it drives.
+- Step 2 is not done: the owner has not driven it and tuned the feel, in `tuning.toml`'s `[truck]` and `[camera]`, which `cargo play` applies as the file is saved.
+- Step 3, the city as data, is built, 2026-11-30: `cargo play` drives the truck through a city of 200 × 200 cells of 64 pixels, 12,800 pixels a side, read from `assets/city.map`, which `scripts/make_city.py` writes. A minimap in the top-right corner shows the whole city, the 6 pickups and 6 drop-offs, the view and the truck. "Step 3: what was built" below has the rest. It waits on the owner's look at it in `cargo play`.
+- `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of a minute in the city: the truck slid in 251, hit something in 283 and reached a pickup's yard in 13.
+- The lot of step 2 is gone; the driving tests drive on an open lot of their own, made by hand as a map.
+- A top-down frame of the city takes 1.9 ms natively, and 3.4 ms when a window draws it at 1920 × 1080 (A108).
+- Every frame must stay one the window can scale: see "The look on the engine". `tests/city.rs` fails on a frame that does not.
+- Next: the owner drives the city, and tunes the truck in it; then step 4, routes.
 - `Cargo.toml` pins an engine commit older than the engine beside this folder, and CI builds the pinned one, which lacks all of the above: `cargo ship pin` before a release.
 - "What changed from the first draft" at the end lists what this version changed, so the owner can check each change.
 
@@ -250,11 +252,11 @@ Each is a gap between this design and the engine as it is on 2026-11-29. 12 and 
 4. **Accounts.** Nothing links an email to a truck. It belongs with the server.
 5. **Zoom.** The camera moves and does not zoom, so a view that pulls back at speed, as in GTA, cannot be drawn.
 6. **More than one palette.** One `palette.txt` of 32 colors: four palettes, a day and night cycle or a look for each city need either colors drawn from code, or something new.
-7. **A body that turns.** A `Body` is a box that never turns, and a truck is long and turns freely. A small box at the cab, or the `physics` crate's turning bodies, are the choices today; the first is cheap and lets a trailer's corner pass through a wall. Step 2 does it in the game, 2026-11-30: `src/collide.rs` pushes the truck's whole turned box out of upright rectangles. It does not read a map's solid cells; step 3 gives it the city's solids as rectangles. A turned box against a map's cells in the engine would serve the next game too.
+7. **A body that turns.** A `Body` is a box that never turns, and a truck is long and turns freely. A small box at the cab, or the `physics` crate's turning bodies, are the choices today; the first is cheap and lets a trailer's corner pass through a wall. Step 2 does it in the game, 2026-11-30: `src/collide.rs` pushes the truck's whole turned box out of upright rectangles. Step 3 gives it the city's solids: each building's footprint, a rectangle a little inside its cells, found from the cells under the truck by an index the game keeps. A footprint inside its cells, rather than the cells themselves, keeps two buildings side by side apart, so a truck that scrapes along a row of them never catches on the seam between two. A turned box against a map's cells in the engine would serve the next game too, and would need the same care at seams.
 8. **A trailer.** The `physics` crate has no joints (`docs/physics.md` lists them as waiting for a game that asks), so a truck that bends between cab and trailer is the game's own arithmetic, a trailer towed behind a hitch point, or a new piece of the engine.
 9. **Touch.** The web page has no touch controls, so no phones.
 10. **Fonts.** One 8 × 8 font.
-11. **A city drawn as vector art from a map.** `d.tiles` draws a map from sprites and pixel ground. The mockups' rounded sidewalks and blocks would be drawn by the game itself from the map's cells. It may be enough, or the cost in step 1 may ask for more.
+11. **A city drawn as vector art from a map.** `d.tiles` draws a map from sprites and pixel ground, which a window cannot scale. Step 3 draws the city in the game, 2026-11-30: `src/city.rs` works out blocks, buildings, parks and roads as rectangles from the map's cells once, and draws what is in view with the vector commands. Making a frame's list from about 40,000 rectangles, 35,000 of them painted lines, takes 0.1 ms, so nothing more is needed from the engine yet. `cargo sim assets` draws a map on its sheet at its own size, so the map's `cell 2 2` is the sheet's size and the game's 64 pixels a cell are its own constant; a map whose cells differ in the world and on the sheet would need the engine.
 12. **A fast `clear` and `rect`.** Built in the engine 2026-11-30, the day step 1 found it. On 1280 × 720 `d.clear` took 4.1 ms and now takes 0.4 ms, and an opaque `d.rect` is as fast. The game draws its large rectangles with `d.rect` again. Left over: a translucent `d.rect` is still filled a pixel at a time, which costs the 21 building shadows 0.8 ms, so those are `d.round_rect` with no radius.
 13. **A frame's time on screen.** Built in the engine 2026-11-30 (A109): F3 in `cargo play` and in the shipped player shows how long a frame takes to draw and to step, and the frames a second, so a friend can read off what their machine does.
 
@@ -272,6 +274,7 @@ Each step ends with something that runs and a check. A step is roughly a session
    Built 2026-11-30, with the tests, and fuzz finds nothing. Waiting on the owner's drive and tuning.
 3. **The city as data.** The map file, written by a script: a grid of roads with a few long avenues, blocks of buildings, 6 DFs and 6 RFs far apart. The game draws the city from it, and a minimap.
    Done when: `cargo sim assets` shows the whole map, the truck can drive from one corner to the other, and an invariant holds that no truck is inside a building.
+   Built 2026-11-30, with the tests: all three hold. Waiting on the owner's look.
 4. **Routes.** The distance field from a destination over the road cells, a route's length, and the GPS line.
    Done when: tests give the right length on a small hand-made map, and `--overlay` shows the field.
 5. **Auto-steer.** A driver that turns the route into an `Input`: steer toward the route ahead, slow for a corner.
@@ -335,6 +338,21 @@ Built 2026-11-30.
 - **The cost:** top-down, natively, 1.3 ms a frame on the canvas, 2.2 ms at 1600 × 900 and 2.4 ms at 1920 × 1080; flat 1.1 ms on the canvas.
 - **First numbers,** for the owner to tune: top speed 340 pixels a second, 0 to top in about 3.5 s, braking from 230 to a stop in half a second, reverse to 110, full steer 2.2 radians a second from 120 pixels a second, grip 6.
 
+## Step 3: what was built
+
+Built 2026-11-30.
+
+- **The map** is `assets/city.map`, 200 × 200 cells, written by `python scripts/make_city.py` from a seed, the same file every time. Its kinds: `road`; `ground`, a block's own ground; `park`, and `tree`, a park cell with a tree on it; `water`, solid; `lot`; one kind of building for each family of tones, `terracotta`, `sand`, `teal` and `lilac`, solid; `warehouse`, solid; and the yards, `pickup` and `dropoff`. The start is a spawn on the road.
+- **The script** lays a grid: a street of one cell round the edge, blocks 4 to 7 cells wide and 3 to 5 tall, a street of one cell between them and every fifth an avenue of two. About one block in 14 joins a neighbor across a street, never across an avenue. 12 blocks large enough become sites, each picked as far as it goes from those picked before, starting in the middle, pickups and drop-offs in turn: a warehouse with a yard two cells deep along one side, open to the street. Of the rest, about 7 in 100 are parks, with a tree on 4 cells in 10 and a pond in the larger ones, as are half the joined blocks; 6 in 100 are half parking lot; and the rest are cut into buildings of 2 or 3 cells a side, no two of one family side by side, one in 10 left as a courtyard. Today that is 1,060 blocks, 3,660 buildings and 1,240 trees, and 36% of the cells are road.
+- **The city in the game** is `src/city.rs`. A cell is 64 pixels, so a street is 64 pixels of asphalt and an avenue 128, against the mockups' 64 and 112, and the city is 12,800 pixels a side, the design's first scale. Worked out from the map once: each block, every rectangle of cells that is not road, with a sidewalk and curb of 16 pixels inside its cells; each building's footprint, 6 pixels inside its cells and its block's ground, with a height from 6 to 16 and a roof from a hash of its cell, and a warehouse in the color of its yard; the parks, ponds, lots and yards; a tree on each tree cell, moved and sized by a hash; the road as straight bands, with lane dashes, an avenue's center line and its four lanes, and a crosswalk wherever a band meets a crossing one; and the lines of the parking bays. A map whose blocks or buildings are not rectangles is an error that says where.
+- **What stops the truck** is every building's and warehouse's footprint, the ponds, and walls round the city. A step meets only the solids on the cells round the truck, by an index from each cell to its solid. Parks, lots, yards and sidewalks are driven on, as before.
+- **The state** holds the city as its map alone, so a snapshot is the map's rows, and the rest is made again when a state is read back. A step takes 0.01 ms; a copy of the world 0.25 ms, which the engine makes for a bookmark or a rewind, not every frame.
+- **The sites** are numbered DF 1 to 6 and RF 1 to 6, north first. Each yard has its edge, a ring and a label in the pickup or drop-off color, and the HUD names the yard the truck is in. Today the pickups lie more to the north and the drop-offs more to the south, and every two sites are more than 2,500 pixels apart.
+- **The minimap**, 200 pixels a side in a frame at the top right, is the city in its sidewalk color, with the road bands, parks and ponds, a dot for each site, the view as a box, and the truck. It is about 300 commands, drawn every frame, of a frame of about 800.
+- **Tests:** `tests/city.rs`, that the city is made from its map with 6 sites of each kind; that every building is on its block's ground, at least 90 pixels a side, with nothing solid within 4 pixels; that every road cell is in a straight band, and two avenues each way cross the whole city; that the sites are far apart and their yards and the start are clear; that the trees stand on tree cells; that the state holds only the map and a state read back has the same city; that a map with a block or a building that is not a rectangle, or no start, is an error; that a careful driver goes from the top-left corner to the bottom-right one, along the top, down an avenue and along the bottom, in under two minutes and never inside a solid, and that a minute of every kind of driving keeps out of them too; and the view, the drawing in both styles, the markers, the order things are drawn in, the palettes, the tuning and that every frame scales, as for step 2.
+- **The cost:** top-down, natively, 1.9 ms a frame on the canvas, 2.9 ms at 1600 × 900 and 3.4 ms at 1920 × 1080; flat 1.6 ms on the canvas. That is about the street of step 1, with the minimap besides. Measured while a fuzz ran beside it.
+- **Not done:** the minimap shows the whole city and does not open larger, and nothing on it is a route yet; the owner has not looked at the city in `cargo play`.
+
 ## Later phases
 
 | Phase | Name | What it adds |
@@ -374,7 +392,9 @@ About the look and the build:
 - [ ] Does the city use the top-down mockup's taller buildings? Step 1 gave the flat mockup's buildings a height, which is shorter.
 - [ ] Which palette first, and is a change of palette, by city or by time of day, wanted in the prototype?
 - [ ] The scale: the mockups' 60-pixel truck on a 1280 × 720 canvas, or smaller trucks and more city in view?
-- [ ] Is the minimap a radar in a corner, as in Rally-X, or a whole map that opens?
+- [ ] Is the minimap a radar in a corner, as in Rally-X, or a whole map that opens? Step 3 has the whole city small in a corner.
+- [ ] Is the city's grid too regular? Step 3's streets meet at right angles, with blocks joined here and there; curved roads, a river or districts with a look of their own are for the script to add.
+- [ ] Should water stop a truck? In step 3 a pond does, as a building does.
 
 ## What changed from the first draft
 

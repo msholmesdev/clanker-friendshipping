@@ -1,13 +1,19 @@
 //! How the truck drives: it speeds up, stops, turns and slides, and solids stop
 //! its whole box, which never ends inside one. Every test sets the truck's
-//! tuning itself, so retuning `tuning.toml` does not break it.
+//! tuning itself, so retuning `tuning.toml` does not break it, and drives on an
+//! open lot of its own with one building, so a new city does not either.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
+mod common;
+
 use engine::prelude::*;
-use friendshipping::lot::{self, BUILDINGS, START};
 use friendshipping::truck::{HALF, MAX_SKIDS, Truck, TruckTuning};
 use friendshipping::{Event, Tuning, World};
+
+/// Where the truck starts on the open lot, and its one building's footprint.
+const START: Vec2 = vec2(1184.0, 800.0);
+const BUILDING: Rect = Rect::new(1494.0, 918.0, 148.0, 148.0);
 
 /// The truck's tuning these tests were written for.
 fn truck_tuning() -> TruckTuning {
@@ -32,13 +38,13 @@ fn truck_tuning() -> TruckTuning {
     }
 }
 
-/// A world with the truck parked at `pos`, facing `heading`.
+/// A world on the open lot with the truck parked at `pos`, facing `heading`.
 fn parked_at(pos: Vec2, heading: f32, truck: TruckTuning) -> World {
     let tuning = Tuning {
         truck,
         ..Tuning::default()
     };
-    let mut world = World::new(1, tuning);
+    let mut world = World::in_city(1, tuning, common::open_lot());
     world.truck = Truck::parked(pos, heading);
     world.camera = world.camera_target();
     world
@@ -231,8 +237,8 @@ fn skid_marks_are_kept_to_their_most() {
 
 #[test]
 fn a_building_stops_the_truck_at_its_face_with_a_bump() {
-    // Building 6 stands alone; the truck faces its west face from 90 pixels.
-    let building = BUILDINGS[6].rect;
+    // The truck faces the building's west face from 90 pixels.
+    let building = BUILDING;
     let at = vec2(building.x - 90.0 - HALF.x, building.y + 70.0);
     let mut world = parked_at(at, 0.0, truck_tuning());
     let events = drive(&mut world, "up:180");
@@ -249,7 +255,7 @@ fn a_building_stops_the_truck_at_its_face_with_a_bump() {
 #[test]
 fn a_truck_driven_into_a_building_s_corner_at_an_angle_slides_off_and_is_never_inside() {
     // The helper checks after every step that the box is in no solid.
-    let building = BUILDINGS[6].rect;
+    let building = BUILDING;
     for heading in [0.3, 0.7, -0.4, FRAC_PI_2 - 0.2] {
         let toward = vec2(building.x, building.y) - Vec2::from_angle(heading) * 120.0;
         let mut world = parked_at(toward, heading, truck_tuning());
@@ -259,14 +265,14 @@ fn a_truck_driven_into_a_building_s_corner_at_an_angle_slides_off_and_is_never_i
 
 #[test]
 fn steering_hard_against_a_wall_never_turns_the_truck_into_it() {
-    let building = BUILDINGS[6].rect;
+    let building = BUILDING;
     let at = vec2(building.x - HALF.x - 30.0, building.y + 70.0);
     let mut world = parked_at(at, 0.0, truck_tuning());
     drive(&mut world, "up:60 up+left:120 up+right:240 down+left:60 up+a+right:120");
 }
 
 #[test]
-fn the_lot_s_edge_stops_the_truck() {
+fn the_city_s_edge_stops_the_truck() {
     let mut world = parked_at(vec2(200.0, 400.0), PI, truck_tuning());
     drive(&mut world, "up:180");
     let front = world.truck.pos.x - HALF.x;
@@ -291,12 +297,20 @@ fn circling_for_a_minute_keeps_the_heading_between_minus_pi_and_pi() {
 
 #[test]
 fn a_minute_of_every_kind_of_driving_keeps_the_truck_out_of_every_solid() {
-    // A drive round the lot that meets buildings and the edge, checked each step.
+    // A drive round the lot that meets the building and the edge, checked each step.
     let mut world = parked_at(START, 0.0, truck_tuning());
     let script = "up:200 up+right:50 up:120 up+a+left:40 up:200 down:90 down+left:60 \
                   up+right:120 up:300 up+a+right:90 up:240 left+up:80 up:400 down+right:200 \
                   up+a:60 up+left:300 up:500";
     drive(&mut world, script);
     assert!(world.distance > 3000.0, "drove {}", world.distance);
-    assert!(!world.truck.inside_any(&lot::solids()));
+    assert!(!world.truck.inside_any(&world.city.solids));
+}
+
+#[test]
+fn the_open_lot_is_where_these_tests_think() {
+    let world = parked_at(START, 0.0, truck_tuning());
+    assert_eq!(world.city.start, START);
+    let footprints: Vec<Rect> = world.city.buildings.iter().map(|building| building.rect).collect();
+    assert_eq!(footprints, [BUILDING]);
 }

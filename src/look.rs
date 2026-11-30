@@ -211,11 +211,16 @@ impl Look<'_> {
 
     /// The drop-off marker on a lot, and its label above it.
     pub fn dropoff(&self, d: &mut DrawList, pos: Vec2, label: &str) {
+        self.marker(d, pos, label, self.palette.dropoff);
+    }
+
+    /// A marker on the ground in a color, a ring round a dot, and its label
+    /// above it.
+    pub fn marker(&self, d: &mut DrawList, pos: Vec2, label: &str, color: Color) {
         let p = self.palette;
-        d.ellipse(pos, 28.0, 28.0, p.dropoff.with_alpha(51))
-            .tag("marker", 0);
-        self.ring(d, pos, 28.0, 3.0, p.dropoff);
-        d.ellipse(pos, 6.0, 6.0, p.dropoff).tag("marker", 0);
+        d.ellipse(pos, 28.0, 28.0, color.with_alpha(51)).tag("marker", 0);
+        self.ring(d, pos, 28.0, 3.0, color);
+        d.ellipse(pos, 6.0, 6.0, color).tag("marker", 0);
         // The label: a pill of ink, the text in the middle of it.
         let width = label.len() as f32 * 8.0 + 32.0;
         let pill = Rect::new(pos.x - width / 2.0, pos.y - 59.0, width, 26.0);

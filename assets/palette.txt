@@ -1,0 +1,16 @@
+# The colors `cargo sim assets` draws the city map in, one a kind, from Desert
+# Noon. The game draws the city from code with the palettes of tuning.toml, not
+# with these.
+r road #8a8592
+g ground #e6d2b8
+p park #b3bc9c
+t tree #8c9c80
+w water #9dc3c0
+l lot #7a7582
+1 terracotta #de9a80
+2 sand #eed2a8
+3 teal #93b6b2
+4 lilac #bcaacb
+5 warehouse #f7f0e6
+6 pickup #e0795d
+7 dropoff #3e8088
