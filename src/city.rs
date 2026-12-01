@@ -6,8 +6,12 @@
 //! The map holds what each cell is; this module works out the rest from it once,
 //! when the city is made: each block, building, park, lot and yard as a
 //! rectangle, the trees, the straight runs of road and their painted lines, and
-//! what stops a truck. In the state, a city is its map alone, and it is made
-//! again from it when a state is read back.
+//! what stops a truck, and the distance field of each site, from which
+//! [`crate::route`] finds the way there. In the state, a city is its map alone,
+//! and it is made again from it when a state is read back.
+
+use std::fmt;
+use std::sync::Arc;
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -18,6 +22,9 @@ use crate::street::LOT_MARK_ALPHA;
 
 /// The side of a cell, in world pixels: a street is one cell wide, an avenue two.
 pub const CELL: f32 = 64.0;
+
+/// The kind of the road's cells, the only kind a route goes along.
+pub const ROAD: &str = "road";
 
 /// The name of the map in `assets/city.map`.
 pub const MAP: &str = "city";
@@ -147,11 +154,46 @@ pub struct Area {
 }
 
 /// A pickup, where goods appear, or a drop-off, where they go.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SiteKind {
     Pickup,
     Dropoff,
+}
+
+/// A site by its kind and number, as the state names it.
+///
+/// As JSON: `{"kind":"dropoff","number":3}`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteId {
+    pub kind: SiteKind,
+    pub number: u32,
+}
+
+impl SiteId {
+    pub const fn pickup(number: u32) -> SiteId {
+        SiteId {
+            kind: SiteKind::Pickup,
+            number,
+        }
+    }
+
+    pub const fn dropoff(number: u32) -> SiteId {
+        SiteId {
+            kind: SiteKind::Dropoff,
+            number,
+        }
+    }
+
+    /// What its marker says: `DF 1`, `RF 3`.
+    pub fn label(self) -> String {
+        let kind = match self.kind {
+            SiteKind::Pickup => "DF",
+            SiteKind::Dropoff => "RF",
+        };
+        format!("{kind} {}", self.number)
+    }
 }
 
 /// A pickup or a drop-off: its yard, where a truck stops to load or unload,
@@ -161,16 +203,33 @@ pub struct Site {
     pub kind: SiteKind,
     pub number: u32,
     pub yard: Rect,
+    /// The yard's cells, the goals of its distance field.
+    pub cells: Cells,
 }
 
 impl Site {
+    pub fn id(&self) -> SiteId {
+        SiteId {
+            kind: self.kind,
+            number: self.number,
+        }
+    }
+
     /// What its marker says: `DF 1`, `RF 3`.
     pub fn label(&self) -> String {
-        let kind = match self.kind {
-            SiteKind::Pickup => "DF",
-            SiteKind::Dropoff => "RF",
-        };
-        format!("{kind} {}", self.number)
+        self.id().label()
+    }
+}
+
+/// The distance field of each site, in the order of the sites: how many steps
+/// along the road each cell is from the site's yard. Made once with the city
+/// and shared by its copies, since the map does not change while the game runs.
+#[derive(Clone, PartialEq)]
+pub struct Fields(Arc<[DistanceField]>);
+
+impl fmt::Debug for Fields {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Fields({} sites)", self.0.len())
     }
 }
 
@@ -227,6 +286,8 @@ pub struct City {
     pub solids: Vec<Rect>,
     /// The solid on each cell, row by row, as an index into `solids`.
     solid_at: Vec<Option<u32>>,
+    /// The distance field of each site, by its index in `sites`.
+    fields: Fields,
     /// Where the player's truck starts: the middle of the map's `start` cell.
     pub start: Vec2,
 }
@@ -347,7 +408,12 @@ impl City {
                     areas.push(Area { kind, rect });
                     if let AreaKind::Yard(kind) = kind {
                         let number = sites.iter().filter(|site| site.kind == kind).count() as u32 + 1;
-                        sites.push(Site { kind, number, yard: rect });
+                        sites.push(Site {
+                            kind,
+                            number,
+                            yard: rect,
+                            cells,
+                        });
                     }
                 }
                 Use::Warehouse | Use::Building(_) => {
@@ -433,6 +499,15 @@ impl City {
         .rect()
         .center();
 
+        let fields = (sites.iter())
+            .map(|site| {
+                let goals: Vec<Cell> = (site.cells.rows())
+                    .flat_map(|row| site.cells.cols().map(move |col| Cell::new(col, row)))
+                    .collect();
+                map.distance_field(&goals, &[ROAD], Neighbors::Four)
+            })
+            .collect();
+
         Ok(City {
             map,
             cols,
@@ -447,12 +522,39 @@ impl City {
             marks,
             solids,
             solid_at,
+            fields: Fields(fields),
             start,
         })
     }
 
     pub fn map(&self) -> &Map {
         &self.map
+    }
+
+    /// The index in `sites` of the site `id` names, if the city has it.
+    pub fn site_index(&self, id: SiteId) -> Option<usize> {
+        self.sites.iter().position(|site| site.id() == id)
+    }
+
+    pub fn site(&self, id: SiteId) -> Option<&Site> {
+        self.site_index(id).map(|index| &self.sites[index])
+    }
+
+    /// Every site's id, the pickups first, each kind by its number.
+    pub fn site_ids(&self) -> Vec<SiteId> {
+        let mut ids: Vec<SiteId> = self.sites.iter().map(Site::id).collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// The distance field of a site's yard over the road, four ways.
+    pub fn field(&self, id: SiteId) -> Option<&DistanceField> {
+        self.site_index(id).map(|index| &self.fields.0[index])
+    }
+
+    /// Whether a cell is on the map and nothing solid stands on it.
+    pub fn is_open(&self, cell: Cell) -> bool {
+        cell.col < self.cols && cell.row < self.rows && self.solid_at[(cell.row * self.cols + cell.col) as usize].is_none()
     }
 
     /// What a cell is, or `None` off the map.
@@ -550,8 +652,9 @@ impl City {
     }
 
     /// The whole city small, in `frame`'s top-right: the roads, the parks and
-    /// ponds, the sites, the view and the truck. Every part is tagged `minimap`.
-    pub fn draw_minimap(&self, d: &mut DrawList, look: &Look, frame: Rect, view: Rect, truck: Vec2) {
+    /// ponds, the sites, the view, the route to the target and the truck. The
+    /// target's dot is larger, in a ring. Every part is tagged `minimap`.
+    pub fn draw_minimap(&self, d: &mut DrawList, look: &Look, frame: Rect, view: Rect, truck: Vec2, route: Option<(SiteId, &[Vec2])>) {
         let p = look.palette;
         let scale = MINIMAP / (self.cols.max(self.rows) as f32 * CELL);
         let inner = grow(frame, -MINIMAP_ROOM);
@@ -580,9 +683,19 @@ impl City {
         ] {
             d.rect(side, p.ink).tag("minimap", 4);
         }
+        if let Some((target, points)) = route {
+            let small: Vec<Vec2> = points.iter().map(|&point| at(point)).collect();
+            d.stroke(&small, 2.5, site_color(look, target.kind)).tag("minimap", 7);
+        }
         for site in &self.sites {
             let color = site_color(look, site.kind);
-            d.ellipse(at(site.yard.center()), 4.0, 4.0, color).tag("minimap", 5);
+            let center = at(site.yard.center());
+            if route.is_some_and(|(target, _)| target == site.id()) {
+                d.ellipse(center, 8.0, 8.0, p.ink).tag("minimap", 8);
+                d.ellipse(center, 6.0, 6.0, color).tag("minimap", 8);
+            } else {
+                d.ellipse(center, 4.0, 4.0, color).tag("minimap", 5);
+            }
         }
         d.ellipse(at(truck), 4.0, 4.0, p.ink).tag("minimap", 6);
         d.ellipse(at(truck), 2.5, 2.5, p.trailer).tag("minimap", 6);

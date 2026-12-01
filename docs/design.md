@@ -8,11 +8,13 @@ Written 2026-11-29 from the owner's design reference of 2026-11-28, which was dr
 - Step 2, driving, is built, 2026-11-30: one truck drives, first on an open lot of 2560 × 1600 with nine solid buildings and now in the city of step 3, and the view follows it. Up is the throttle, Down the brake and then reverse, Left and Right steer, Space or Z the handbrake, X the palette. "Step 2: what was built" below says how it drives.
 - Step 2 is not done: the owner has not driven it and tuned the feel, in `tuning.toml`'s `[truck]` and `[camera]`, which `cargo play` applies as the file is saved.
 - Step 3, the city as data, is built, 2026-11-30: `cargo play` drives the truck through a city of 200 × 200 cells of 64 pixels, 12,800 pixels a side, read from `assets/city.map`, which `scripts/make_city.py` writes. A minimap in the top-right corner shows the whole city, the 6 pickups and 6 drop-offs, the view and the truck. "Step 3: what was built" below has the rest. It waits on the owner's look at it in `cargo play`.
-- `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of a minute in the city: the truck slid in 251, hit something in 283 and reached a pickup's yard in 13.
+- `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of a minute in the city: FUZZ_LINE
 - The lot of step 2 is gone; the driving tests drive on an open lot of their own, made by hand as a map.
-- A top-down frame of the city takes 1.9 ms natively, and 3.4 ms when a window draws it at 1920 × 1080 (A108).
+- A top-down frame of the city takes 2.0 ms natively, and about 4 ms when a window draws it at 1920 × 1080 (A108).
 - Every frame must stay one the window can scale: see "The look on the engine". `tests/city.rs` fails on a frame that does not.
-- Next: the owner drives the city, and tunes the truck in it; then step 4, routes.
+- Step 4, routes, is built, 2026-11-30: each pickup and drop-off has a distance field over the road, the GPS draws the way from the truck to the site Enter picks, on the road and on the minimap, and `City::route_length` gives a route's `L` in cells. `--overlay` shows the target's field. "Step 4: what was built" below has the rest. It waits on the owner's look in `cargo play`.
+- The city's routes are short for the design: every pickup to every drop-off is 77 to 381 cells, about 16 to 81 seconds at 300 pixels a second, where the design asks 1 to 2 minutes for a short route. See the open question on the scale.
+- Next: the owner drives the city, and tunes the truck in it; then step 5, auto-steer.
 - `Cargo.toml` pins an engine commit older than the engine beside this folder, and CI builds the pinned one, which lacks all of the above: `cargo ship pin` before a release.
 - "What changed from the first draft" at the end lists what this version changed, so the owner can check each change.
 
@@ -277,6 +279,7 @@ Each step ends with something that runs and a check. A step is roughly a session
    Built 2026-11-30, with the tests: all three hold. Waiting on the owner's look.
 4. **Routes.** The distance field from a destination over the road cells, a route's length, and the GPS line.
    Done when: tests give the right length on a small hand-made map, and `--overlay` shows the field.
+   Built 2026-11-30, with the tests: both hold.
 5. **Auto-steer.** A driver that turns the route into an `Input`: steer toward the route ahead, slow for a corner.
    Done when: a test drives from every DF to every RF with no input from a player, each within a bound of time.
 6. **The delivery loop.** DFs make goods, type A or B, with a rarity roll. Drive onto a DF to pick up and onto an RF to drop off; type B shows its one RF in its color. One load at a time. Goals for the first pickup and the first delivery.
@@ -353,6 +356,19 @@ Built 2026-11-30.
 - **The cost:** top-down, natively, 1.9 ms a frame on the canvas, 2.9 ms at 1600 × 900 and 3.4 ms at 1920 × 1080; flat 1.6 ms on the canvas. That is about the street of step 1, with the minimap besides. Measured while a fuzz ran beside it.
 - **Not done:** the minimap shows the whole city and does not open larger, and nothing on it is a route yet; the owner has not looked at the city in `cargo play`.
 
+## Step 4: what was built
+
+Built 2026-11-30.
+
+- **The fields.** When the city is made, each of its 12 sites gets the engine's distance field from its yard's cells over the `road` kind, to the four sides: how many steps each road cell is from the yard. Nothing else is in it, not a lot, a park or another site's yard, so a route keeps to the road. The 12 take 10 ms to make with the city, and its copies share them, so a copy of the world costs no more.
+- **A route** (`City::route`, in `src/route.rs`) walks down the target's field from the cell a point is on, a cell a step nearer each time, and keeps going the way it goes while that is as short as any other, so it turns only where it must; where two ways are as short from the start, it takes the one the truck faces. The engine's own `step_from` tries up, then left, first, and so would jog at every crossing a route could turn at. A truck off the road, in a yard, a lot, a park or on a sidewalk, first finds the road through the cells round it where nothing solid stands, at most 6 steps, and takes the cell with the fewest steps to it and from it; it stops at the first road cell, so it never cuts across a lot from one street to another. A route takes about 8 µs.
+- **A route's length** is in cells, the `L` of the reward formula. `City::route_length(from, to)` counts the steps out of the first yard, along the road and into the other, from whichever cell of the first yard is nearest. Between the 6 pickups and 6 drop-offs of today's city it is 77 to 381 cells, 183 in the middle.
+- **The GPS.** The state holds a target, `DF 1` at the start, and Enter picks the next: DF 1 to 6, RF 1 to 6, none, and round. A line 10 pixels wide in the target's color, translucent, runs on the road from the truck through the middle of each cell where the route turns to its last cell, in the yard; the minimap draws the same line, and the target's dot larger in a ring; and a HUD label under the title says `GPS RF 3 - 84 CELLS`, or `NO ROAD NEAR` where there is none within reach. `target_yard` is a goal for `cargo sim search`, and an invariant holds that the target is a site of the city. This stands in for the delivery board of step 7, which will set the target.
+- **The overlay.** `--overlay` draws the target's field in the cells in view: an arrow from each road cell toward the engine's `step_from`, its distance, and each yard cell outlined, every command tagged `field` with its cell's distance. It draws only what is in view, a few hundred commands, where the engine's `d.debug().field` draws every cell of the map, 40,000.
+- **Tests:** `tests/routes.rs`, on a map of 10 × 7 cells whose distances are counted by hand in the test: the field's distance at the yard, beside it, along a street and at the start, and none off the road; the route from the start, its 12 cells and its two turns; the way the truck faces where two ways tie; from a yard and a sidewalk to the road, not through a warehouse; the length from one site to the other each way, 8; no route from the middle of a park 15 cells wide, or to a yard a pond and its warehouse wall off. In the city: every pickup reaches every drop-off by a length near the cells between them, and the same each way within 2; from over 4,000 road cells to each of the 12 sites, a route walks down the field cell by cell to the yard; Enter's order and its events; the line, the minimap's route, the label and the field drawn, and none of them with no target; the line's straight legs from the truck into the yard; the goal and the invariant. `tests/city.rs`'s check that every frame scales now draws the GPS line too.
+- **The cost:** top-down, natively, 2.0 ms a frame on the canvas and about 4 ms at 1920 × 1080; a step 0.07 ms.
+- **Not done:** the owner has not looked at it in `cargo play`.
+
 ## Later phases
 
 | Phase | Name | What it adds |
@@ -391,8 +407,9 @@ About the look and the build:
 - [ ] What is the weakest machine and browser that must hold 60 frames a second? Step 1's times are from a fast desktop; F3 shows a frame's time on any machine. `WINDOW_DRAW_MAX` comes down if that machine cannot draw 1920 × 1080.
 - [ ] Does the city use the top-down mockup's taller buildings? Step 1 gave the flat mockup's buildings a height, which is shorter.
 - [ ] Which palette first, and is a change of palette, by city or by time of day, wanted in the prototype?
-- [ ] The scale: the mockups' 60-pixel truck on a 1280 × 720 canvas, or smaller trucks and more city in view?
+- [ ] The scale: the mockups' 60-pixel truck on a 1280 × 720 canvas, or smaller trucks and more city in view? With 64 pixels a cell the city's routes are 16 to 81 seconds at 300 pixels a second, short of the design's 1 to 2 minutes for a short route: a larger city, larger cells, a slower truck, or the three cities.
 - [ ] Is the minimap a radar in a corner, as in Rally-X, or a whole map that opens? Step 3 has the whole city small in a corner.
+- [ ] Is the GPS line always there, or only once bought, as the design has it? Step 4 shows it whenever there is a target.
 - [ ] Is the city's grid too regular? Step 3's streets meet at right angles, with blocks joined here and there; curved roads, a river or districts with a look of their own are for the script to add.
 - [ ] Should water stop a truck? In step 3 a pond does, as a building does.
 

@@ -1,9 +1,10 @@
-//! FriendShipping IO. So far it is build step 3 of `docs/design.md`, the city
-//! as data: one truck drives through a city read from `assets/city.map`, whose
-//! buildings stop it, a camera follows it, and a minimap shows the whole city.
+//! FriendShipping IO. So far it is build step 4 of `docs/design.md`, routes:
+//! one truck drives through a city read from `assets/city.map`, whose
+//! buildings stop it, a camera follows it, a minimap shows the whole city, and
+//! a GPS line shows the way along the road to the site the player picks.
 //!
 //! Up is the throttle, Down the brake and then reverse, Left and Right steer,
-//! `a` is the handbrake and `b` changes the palette.
+//! `a` is the handbrake, `b` changes the palette and `start` the GPS's target.
 //!
 //! - [`palette`]: the four palettes, which `tuning.toml` holds.
 //! - [`look`]: how a block, a building, a tree, a car and a truck are drawn in
@@ -12,13 +13,16 @@
 //!   marks.
 //! - [`collide`]: a turned box against a solid rectangle.
 //! - [`city`]: the city from its map: blocks, buildings, parks, sites, roads
-//!   and their lines, what is solid, and the minimap.
+//!   and their lines, what is solid, each site's distance field, and the
+//!   minimap.
+//! - [`route`]: the way along the road to a site, its length, and the GPS line.
 //! - [`street`]: the street screen of step 1, the reference for the look.
 
 pub mod city;
 pub mod collide;
 pub mod look;
 pub mod palette;
+pub mod route;
 pub mod street;
 pub mod truck;
 
@@ -27,9 +31,10 @@ use std::f32::consts::PI;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use city::{City, MINIMAP, MINIMAP_ROOM, SiteKind};
+use city::{City, MINIMAP, MINIMAP_ROOM, SiteId, SiteKind, site_color};
 use look::{Look, Style};
 use palette::{Family, PaletteName, Palettes};
+use route::Route;
 use truck::{MAX_SKIDS, Skids, Truck, TruckTuning};
 
 /// The canvas, the size of the window, as flat vector art wants (A105).
@@ -107,6 +112,8 @@ pub enum Event {
     /// second.
     Bumped { speed: f32 },
     PaletteChanged { palette: PaletteName },
+    /// The GPS shows the way to this site now, or to none.
+    TargetChanged { target: Option<SiteId> },
 }
 
 /// What stands up from the ground, in the order it is drawn.
@@ -129,6 +136,8 @@ pub struct World {
     pub palette: PaletteName,
     pub truck: Truck,
     pub skids: Skids,
+    /// The site the GPS shows the way to, if any: `start` picks the next.
+    pub target: Option<SiteId>,
     /// The top-left of the view, in the city.
     pub camera: Vec2,
     /// Pixels the truck has driven, and the bumps it has had.
@@ -140,9 +149,11 @@ pub struct World {
 
 impl World {
     /// A world in a city other than the game's, its truck parked at the city's
-    /// start facing east: for a test on a map of its own.
+    /// start facing east, the GPS on its first pickup: for a test on a map of
+    /// its own.
     pub fn in_city(seed: u64, tuning: Tuning, city: City) -> World {
         let mut world = World {
+            target: city.site_ids().first().copied(),
             rng: Rng::new(seed),
             style: tuning.style,
             palette: tuning.palette,
@@ -201,6 +212,23 @@ impl World {
         self.city.solids_near(look::grow(self.truck.body().bounds(), NEAR))
     }
 
+    /// The GPS's next target after `target`: the pickups, the drop-offs, then
+    /// none, and round again.
+    pub fn next_target(&self, target: Option<SiteId>) -> Option<SiteId> {
+        let ids = self.city.site_ids();
+        match target.and_then(|target| ids.iter().position(|&id| id == target)) {
+            Some(at) => ids.get(at + 1).copied(),
+            None => ids.first().copied(),
+        }
+    }
+
+    /// The way from the truck to the GPS's target, if it has one and the
+    /// truck is on the road or near it.
+    pub fn route(&self) -> Option<Route> {
+        let target = self.target?;
+        self.city.route(self.truck.pos, self.truck.forward(), target)
+    }
+
     /// The site whose yard the truck's middle is in, if any.
     pub fn in_yard(&self) -> Option<&city::Site> {
         self.city.sites.iter().find(|site| site.yard.contains(self.truck.pos))
@@ -236,7 +264,7 @@ impl World {
         order.into_iter().map(|(_, _, standing)| standing).collect()
     }
 
-    fn draw_city(&self, d: &mut DrawList) {
+    fn draw_city(&self, d: &mut DrawList, route: Option<&(Route, Vec<Vec2>)>) {
         let look = self.look();
         let p = look.palette;
         d.clear(p.road);
@@ -246,6 +274,9 @@ impl World {
             if line.len() >= 2 {
                 d.stroke(&line, 3.0, self.tuning.skid).tag("skid", 0);
             }
+        }
+        if let Some((route, line)) = route {
+            look.route(d, line, site_color(&look, route.target.kind));
         }
         for standing in self.standing_order() {
             match standing {
@@ -265,7 +296,11 @@ impl World {
                 }
             }
         }
-        // The solids near the truck and its box, in the debug layer, for `--overlay`.
+        // The target's distance field, the solids near the truck and its box,
+        // in the debug layer, for `--overlay`.
+        if let Some(field) = self.target.and_then(|target| self.city.field(target)) {
+            route::draw_field(d, &self.city, field, self.view());
+        }
         for solid in self.solids_near_truck() {
             d.debug().rect_outline(solid, Color::LIME);
         }
@@ -294,9 +329,9 @@ impl World {
         Rect::new(Self::CANVAS_SIZE.0 as f32 - HUD_MARGIN - side, HUD_MARGIN, side, side)
     }
 
-    /// The HUD: where the game is at the top, the minimap at the top right, the
-    /// speed and the keys at the bottom.
-    fn draw_hud(&self, d: &mut DrawList) {
+    /// The HUD: where the game is and the GPS at the top, the minimap at the
+    /// top right, the speed and the keys at the bottom.
+    fn draw_hud(&self, d: &mut DrawList, route: Option<&(Route, Vec<Vec2>)>) {
         let look = self.look();
         let palette = look.palette;
         let (ink, paper) = (palette.ink, palette.ink_text);
@@ -306,16 +341,25 @@ impl World {
             None => format!("CITY - {}", palette.name),
         };
         label(d, vec2(HUD_MARGIN, HUD_MARGIN), &title, HUD_SCALE, ink, paper, 0);
+        if let Some(target) = self.target {
+            let gps = match route {
+                Some((route, _)) => format!("GPS {} - {} CELLS", target.label(), route.length()),
+                None => format!("GPS {} - NO ROAD NEAR", target.label()),
+            };
+            let at = vec2(HUD_MARGIN, HUD_MARGIN + label_height(HUD_SCALE) + 8.0);
+            label(d, at, &gps, HUD_SCALE, ink, paper, 6);
+        }
         let speed = format!("{:3.0}", self.truck.speed());
         let bottom = height - HUD_MARGIN - label_height(SPEED_SCALE);
         label(d, vec2(HUD_MARGIN, bottom), &speed, SPEED_SCALE, ink, paper, 2);
-        let keys = "ARROWS DRIVE  Z HANDBRAKE  X PALETTE";
+        let keys = "ARROWS DRIVE  Z HANDBRAKE  X PALETTE  ENTER GPS";
         let keys_at = vec2(
             HUD_MARGIN * 1.5 + label_width(&speed, SPEED_SCALE),
             height - HUD_MARGIN - label_height(HUD_SCALE),
         );
         label(d, keys_at, keys, HUD_SCALE, ink, paper, 4);
-        self.city.draw_minimap(d, &look, Self::minimap_frame(), self.view(), self.truck.pos);
+        let on_map = route.map(|(route, line)| (route.target, line.as_slice()));
+        self.city.draw_minimap(d, &look, Self::minimap_frame(), self.view(), self.truck.pos, on_map);
     }
 }
 
@@ -380,6 +424,10 @@ impl Game for World {
                 palette: self.palette,
             });
         }
+        if pressed.start {
+            self.target = self.next_target(self.target);
+            events.push(Event::TargetChanged { target: self.target });
+        }
         let solids = self.solids_near_truck();
         let tuning = &self.tuning.truck;
         let from = self.truck.pos;
@@ -397,8 +445,12 @@ impl Game for World {
     }
 
     fn draw(&self, d: &mut DrawList) {
-        self.draw_city(d);
-        self.draw_hud(d);
+        let route = self.route().map(|route| {
+            let line = route.line(self.truck.pos);
+            (route, line)
+        });
+        self.draw_city(d, route.as_ref());
+        self.draw_hud(d, route.as_ref());
     }
 
     /// A start the new tuning changes is applied at once, so an edit to `style`
@@ -450,13 +502,19 @@ impl Game for World {
                 camera.x, camera.y, reach.x, reach.y
             ));
         }
+        if let Some(target) = self.target
+            && self.city.site(target).is_none()
+        {
+            return Err(format!("the GPS's target, {}, is not a site of the city", target.label()));
+        }
         if self.skids.marks.len() > MAX_SKIDS {
             return Err(format!("{} skid marks, past the most, {MAX_SKIDS}", self.skids.marks.len()));
         }
         Ok(())
     }
 
-    /// Top speed, a slide, a bump, a pickup's yard and a drop-off's.
+    /// Top speed, a slide, a bump, a pickup's yard, a drop-off's, and the
+    /// GPS's target's.
     fn goals(&self, goals: &mut Goals) {
         let truck = &self.truck;
         goals.reach("top_speed", truck.speed() > self.tuning.truck.max_speed * 0.95);
@@ -465,5 +523,7 @@ impl Game for World {
         let yard = self.in_yard().map(|site| site.kind);
         goals.reach("pickup_yard", yard == Some(SiteKind::Pickup));
         goals.reach("dropoff_yard", yard == Some(SiteKind::Dropoff));
+        let target = self.in_yard().map(city::Site::id);
+        goals.reach("target_yard", target.is_some() && target == self.target);
     }
 }
