@@ -1,7 +1,7 @@
 # The numbers a person tunes while watching. `cargo play` applies an edit as
 # soon as the file is saved.
 
-# What the game starts with. In the window: X changes the palette.
+# What the game starts with. In the window: the keys 1 to 4 pick the palette.
 style = "top_down"        # "top_down", the owner's choice, or "flat"
 palette = "desert_noon"   # "desert_noon", "slate_tide", "twilight" or "rose_dawn"
 
@@ -19,7 +19,7 @@ skid = "#2a283838"        # skid marks on the ground, translucent
 accel = 200.0             # pixels per second squared, on the throttle
 brake = 420.0             # pixels per second squared, braking either way
 reverse_accel = 140.0     # pixels per second squared, in reverse
-max_speed = 400.0         # the fastest forward
+max_speed = 600.0         # the fastest forward
 max_reverse = 110.0       # the fastest in reverse
 turn_rate = 2.2           # radians per second at full steer
 turn_speed = 120.0        # the speed at which the steer is full: slower turns less
@@ -33,6 +33,19 @@ bounce = 0.25             # the share of the speed into a wall that comes back o
 scrape = 3.0              # speed along a wall lost per second while scraping it
 bump_speed = 50.0         # speed into a wall that counts as a bump
 skid_speed = 45.0         # sideways speed at which the tires leave marks
+
+# How the auto-steer drives the truck along the GPS's route, by the same
+# buttons a player presses. X turns it on and off; any driving key, off.
+[driver]
+cruise = 300.0            # pixels per second on a straight road
+corner = 90.0             # pixels per second through a turn
+braking = 0.5             # the share of the truck's brake it plans to slow with
+look_ahead = 64.0         # pixels ahead on the route it steers toward, standing still
+look_ahead_time = 0.3     # and seconds of its speed more
+slack = 0.04              # how far off the way it may face, as a sine, before it steers
+stuck_speed = 20.0        # slower than this while it means to move...
+stuck_time = 0.5          # ...for this many seconds, it is stuck and backs up
+back_up = 1.5             # the most seconds it backs up for at a time
 
 # How the view follows the truck.
 [camera]

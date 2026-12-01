@@ -81,6 +81,14 @@ pub enum PaletteName {
 }
 
 impl PaletteName {
+    /// The four, in the order of the digit keys that pick them, 1 to 4.
+    pub const ALL: [PaletteName; 4] = [
+        PaletteName::DesertNoon,
+        PaletteName::SlateTide,
+        PaletteName::Twilight,
+        PaletteName::RoseDawn,
+    ];
+
     /// The palette after this one, round again after the last.
     pub fn next(self) -> PaletteName {
         match self {

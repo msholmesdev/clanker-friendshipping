@@ -4,7 +4,8 @@
 //! a GPS line shows the way along the road to the site the player picks.
 //!
 //! Up is the throttle, Down the brake and then reverse, Left and Right steer,
-//! `a` is the handbrake, `b` changes the palette and `start` the GPS's target.
+//! `a` is the handbrake, `b` turns the auto-steer on and off, `start` picks
+//! the GPS's target, and the digit keys 1 to 4 pick the palette.
 //!
 //! - [`palette`]: the four palettes, which `tuning.toml` holds.
 //! - [`look`]: how a block, a building, a tree, a car and a truck are drawn in
@@ -20,6 +21,7 @@
 
 pub mod city;
 pub mod collide;
+pub mod driver;
 pub mod look;
 pub mod palette;
 pub mod route;
@@ -33,6 +35,7 @@ use serde::{Deserialize, Serialize};
 
 use city::{City, MINIMAP, MINIMAP_ROOM, SiteId, SiteKind, site_color};
 use look::{Look, Style};
+use driver::{Driver, DriverTuning};
 use palette::{Family, PaletteName, Palettes};
 use route::Route;
 use truck::{MAX_SKIDS, Skids, Truck, TruckTuning};
@@ -76,6 +79,7 @@ pub struct Tuning {
     /// Skid marks on the ground.
     pub skid: Color,
     pub truck: TruckTuning,
+    pub driver: DriverTuning,
     pub camera: CameraTuning,
     pub palettes: Palettes,
 }
@@ -114,6 +118,8 @@ pub enum Event {
     PaletteChanged { palette: PaletteName },
     /// The GPS shows the way to this site now, or to none.
     TargetChanged { target: Option<SiteId> },
+    /// The auto-steer took the wheel, or gave it back.
+    AutoSteer { on: bool },
 }
 
 /// What stands up from the ground, in the order it is drawn.
@@ -138,13 +144,19 @@ pub struct World {
     pub skids: Skids,
     /// The site the GPS shows the way to, if any: `start` picks the next.
     pub target: Option<SiteId>,
+    /// The auto-steer, while it drives the truck to the target: `b` turns it
+    /// on and off, and any driving button off.
+    pub autosteer: Option<Driver>,
     /// The top-left of the view, in the city.
     pub camera: Vec2,
     /// Pixels the truck has driven, and the bumps it has had.
     pub distance: f32,
     pub bumps: u32,
-    /// The input of the last step, for `newly_pressed` and the brake lights.
+    /// The player's input of the last step, for `newly_pressed`.
     pub prev_input: Input,
+    /// What the truck drove by in the last step, the player's input or the
+    /// auto-steer's, for the brake lights.
+    pub drove: Input,
 }
 
 impl World {
@@ -154,6 +166,8 @@ impl World {
     pub fn in_city(seed: u64, tuning: Tuning, city: City) -> World {
         let mut world = World {
             target: city.site_ids().first().copied(),
+            autosteer: None,
+            drove: Input::NONE,
             rng: Rng::new(seed),
             style: tuning.style,
             palette: tuning.palette,
@@ -236,7 +250,7 @@ impl World {
 
     /// Whether the truck's brake lights are on: it brakes, or the handbrake is held.
     pub fn braking(&self) -> bool {
-        let input = &self.prev_input;
+        let input = &self.drove;
         let along = self.truck.along();
         input.a || (input.down && along > truck::STILL) || (input.up && along < -truck::STILL)
     }
@@ -342,9 +356,10 @@ impl World {
         };
         label(d, vec2(HUD_MARGIN, HUD_MARGIN), &title, HUD_SCALE, ink, paper, 0);
         if let Some(target) = self.target {
+            let who = if self.autosteer.is_some() { "AUTO" } else { "GPS" };
             let gps = match route {
-                Some((route, _)) => format!("GPS {} - {} CELLS", target.label(), route.length()),
-                None => format!("GPS {} - NO ROAD NEAR", target.label()),
+                Some((route, _)) => format!("{who} {} - {} CELLS", target.label(), route.length()),
+                None => format!("{who} {} - NO ROAD NEAR", target.label()),
             };
             let at = vec2(HUD_MARGIN, HUD_MARGIN + label_height(HUD_SCALE) + 8.0);
             label(d, at, &gps, HUD_SCALE, ink, paper, 6);
@@ -352,7 +367,7 @@ impl World {
         let speed = format!("{:3.0}", self.truck.speed());
         let bottom = height - HUD_MARGIN - label_height(SPEED_SCALE);
         label(d, vec2(HUD_MARGIN, bottom), &speed, SPEED_SCALE, ink, paper, 2);
-        let keys = "ARROWS DRIVE  Z HANDBRAKE  X PALETTE  ENTER GPS";
+        let keys = "ARROWS DRIVE  Z HANDBRAKE  X AUTO  ENTER GPS  1-4 PALETTE";
         let keys_at = vec2(
             HUD_MARGIN * 1.5 + label_width(&speed, SPEED_SCALE),
             height - HUD_MARGIN - label_height(HUD_SCALE),
@@ -388,6 +403,8 @@ impl Game for World {
     const TITLE: &'static str = "FriendShipping IO";
 
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
+    /// The digit keys pick the palette, so `b` is free for the auto-steer.
+    const KEYS: bool = true;
     /// The window fills a screen that is not a whole multiple of the canvas
     /// (A107), and draws the frame at its own size up to [`WINDOW_DRAW_MAX`].
     const FILL_WINDOW: bool = true;
@@ -418,30 +435,47 @@ impl Game for World {
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev_input);
-        if pressed.b {
-            self.palette = self.palette.next();
-            events.push(Event::PaletteChanged {
-                palette: self.palette,
-            });
+        for (digit, palette) in (1..).zip(PaletteName::ALL) {
+            if pressed.digit(digit) && palette != self.palette {
+                self.palette = palette;
+                events.push(Event::PaletteChanged { palette });
+            }
         }
         if pressed.start {
             self.target = self.next_target(self.target);
             events.push(Event::TargetChanged { target: self.target });
         }
+        let takes_wheel = pressed.up || pressed.down || pressed.left || pressed.right || pressed.a;
+        if pressed.b || (self.autosteer.is_some() && takes_wheel) {
+            self.autosteer = if self.autosteer.is_some() { None } else { Some(Driver::default()) };
+            events.push(Event::AutoSteer {
+                on: self.autosteer.is_some(),
+            });
+        }
+        let drove = match self.autosteer {
+            Some(mut driver) => {
+                let route = self.route();
+                let input = driver.input(&self.truck, route.as_ref(), &self.tuning.driver, &self.tuning.truck);
+                self.autosteer = Some(driver);
+                input
+            }
+            None => *input,
+        };
         let solids = self.solids_near_truck();
         let tuning = &self.tuning.truck;
         let from = self.truck.pos;
-        let hit = truck::drive(&mut self.truck, input, tuning, &solids);
+        let hit = truck::drive(&mut self.truck, &drove, tuning, &solids);
         if let Some(speed) = hit.filter(|&speed| speed >= tuning.bump_speed) {
             self.bumps += 1;
             events.push(Event::Bumped { speed });
         }
-        self.skids.mark(&self.truck, input.a, tuning);
+        self.skids.mark(&self.truck, drove.a, tuning);
         self.distance += (self.truck.pos - from).length();
         let follow = (self.tuning.camera.follow * DT).min(1.0);
         let target = self.camera_target();
         self.camera = self.clamp_camera(self.camera + (target - self.camera) * follow);
         self.prev_input = *input;
+        self.drove = drove;
     }
 
     fn draw(&self, d: &mut DrawList) {

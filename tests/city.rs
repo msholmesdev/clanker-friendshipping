@@ -380,29 +380,25 @@ fn the_view_stops_at_the_city_s_edge() {
 const ROAD_PIXEL: (u32, u32) = (640, 340);
 
 #[test]
-fn b_goes_round_the_four_palettes_and_each_colors_the_city() {
-    let tuning = start_in(Style::TopDown, PaletteName::DesertNoon);
-    let order = [
-        PaletteName::DesertNoon,
-        PaletteName::SlateTide,
-        PaletteName::Twilight,
-        PaletteName::RoseDawn,
-        PaletteName::DesertNoon,
-    ];
-    for (presses, name) in order.into_iter().enumerate() {
-        let (world, events) = after(tuning.clone(), &"b wait ".repeat(presses));
-        assert_eq!(world.palette, name, "after {presses} presses");
-        assert_eq!(events.len(), presses);
+fn the_keys_1_to_4_pick_the_four_palettes_and_each_colors_the_city() {
+    let tuning = start_in(Style::TopDown, PaletteName::Twilight);
+    for (key, name) in (1..).zip(PaletteName::ALL) {
+        let (world, events) = after(tuning.clone(), &format!("{key}"));
+        assert_eq!(world.palette, name, "after {key}");
+        let changed = name != PaletteName::Twilight;
+        assert_eq!(events, if changed { vec![(1, Event::PaletteChanged { palette: name })] } else { vec![] }, "{key}");
         let palette = world.tuning.palettes.get(name);
         let (x, y) = ROAD_PIXEL;
         assert_eq!(render(&world, Overlay::Off).pixel(x, y), palette.road, "{name:?}");
     }
+    let (world, _) = after(tuning, "1 wait 4 wait 2");
+    assert_eq!(world.palette, PaletteName::SlateTide);
 }
 
 #[test]
 fn a_new_tuning_changes_the_palette_only_when_its_start_changed() {
     let tuning = start_in(Style::TopDown, PaletteName::DesertNoon);
-    let (mut world, _) = after(tuning.clone(), "b");
+    let (mut world, _) = after(tuning.clone(), "2");
     assert_eq!(world.palette, PaletteName::SlateTide);
 
     // An edit to a color keeps what the button chose.
@@ -459,7 +455,7 @@ fn every_style_and_palette_passes_the_per_step_checks() {
             PaletteName::Twilight,
             PaletteName::RoseDawn,
         ] {
-            let script = Script::parse_inline("up:60 up+right:20 b up+a+left:20 down:30")
+            let script = Script::parse_inline("up:60 up+right:20 3 b wait:200 up+a+left:20 down:30")
                 .expect("a valid inline script");
             let run = Run::<World>::new(1, start_in(style, palette), script);
             if let Err(error) = check_determinism(&run) {
