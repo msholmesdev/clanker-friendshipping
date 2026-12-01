@@ -8,7 +8,7 @@ Written 2026-11-29 from the owner's design reference of 2026-11-28, which was dr
 - Step 2, driving, is built, 2026-11-30: one truck drives, first on an open lot of 2560 × 1600 with nine solid buildings and now in the city of step 3, and the view follows it. Up is the throttle, Down the brake and then reverse, Left and Right steer, Space or Z the handbrake, X the palette. "Step 2: what was built" below says how it drives.
 - Step 2 is not done: the owner has not driven it and tuned the feel, in `tuning.toml`'s `[truck]` and `[camera]`, which `cargo play` applies as the file is saved.
 - Step 3, the city as data, is built, 2026-11-30: `cargo play` drives the truck through a city of 200 × 200 cells of 64 pixels, 12,800 pixels a side, read from `assets/city.map`, which `scripts/make_city.py` writes. A minimap in the top-right corner shows the whole city, the 6 pickups and 6 drop-offs, the view and the truck. "Step 3: what was built" below has the rest. It waits on the owner's look at it in `cargo play`.
-- `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of a minute in the city: FUZZ_LINE
+- `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of a minute in the city, with Enter pressed at random: the truck slid in 251, hit something in 283, reached a pickup's yard in 13 and the GPS's target's in 4.
 - The lot of step 2 is gone; the driving tests drive on an open lot of their own, made by hand as a map.
 - A top-down frame of the city takes 2.0 ms natively, and about 4 ms when a window draws it at 1920 × 1080 (A108).
 - Every frame must stay one the window can scale: see "The look on the engine". `tests/city.rs` fails on a frame that does not.
