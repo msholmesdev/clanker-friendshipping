@@ -252,12 +252,12 @@ fn the_time_each_part_of_the_street_takes() {
         part("6 trucks", &|d| {
             for (id, (pos, turns, cab, _)) in TRUCKS.into_iter().enumerate() {
                 let heading = street::quarter_turns(turns);
-                look.truck(d, pos, heading, cab, palette.dropoff, id as u32);
+                look.truck(d, pos, heading, cab, Some(palette.dropoff), id as u32);
             }
         });
         part("6 trucks, turned 0.5", &|d| {
             for (id, (pos, _, cab, _)) in TRUCKS.into_iter().enumerate() {
-                look.truck(d, pos, 0.5, cab, palette.dropoff, id as u32);
+                look.truck(d, pos, 0.5, cab, Some(palette.dropoff), id as u32);
             }
         });
         part("the whole street", &|d| street::draw(d, &look, 0.0));

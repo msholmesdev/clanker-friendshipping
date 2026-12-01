@@ -3,8 +3,11 @@
 //! [`crate::truck::drive`] as any other. The auto-steer drives the player's
 //! truck with it now, and the bots of step 8 will.
 //!
-//! It follows the middles of the route's cells. It steers toward a point on
-//! them a little ahead, farther the faster it goes, and keeps to a speed from
+//! It follows the route along its right-hand lanes, the line
+//! [`crate::traffic::route_line`] makes, as the cars keep to. It slows to keep
+//! `follow_gap` behind a car on its way, and backs up when one holds it for
+//! [`BLOCKED`] seconds. It steers toward a point on the line a little ahead,
+//! farther the faster it goes, and keeps to a speed from
 //! which it can brake to `corner` before each turn and to a stop at the yard.
 //! Where the way lies behind it, or it is stuck against something, it backs up
 //! with the wheel turned the other way, and then drives on: a three-point turn
@@ -14,7 +17,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::city::CELL;
-use crate::route::{Route, middle};
+use crate::traffic::{along_path, length, point_along};
 use crate::truck::{STILL, Truck, TruckTuning};
 
 /// How the auto-steer drives, the `[driver]` table of `tuning.toml`.
@@ -41,6 +44,8 @@ pub struct DriverTuning {
     pub stuck_time: f32,
     /// The most seconds it backs up for at a time.
     pub back_up: f32,
+    /// Pixels it keeps between its nose and a car it follows.
+    pub follow_gap: f32,
 }
 
 /// The auto-steer's own state between steps: what it is doing, and for how
@@ -52,10 +57,15 @@ pub struct Driver {
     /// Steps in a row it has been slower than `stuck_speed` while it meant to
     /// move.
     pub stuck: u32,
+    /// Steps in a row it has stood still for a car in its way.
+    pub blocked: u32,
 }
 
 /// How near the end of its route the truck stops, in pixels.
 pub const ARRIVED: f32 = 12.0;
+
+/// Seconds it waits for a car in its way before it backs up.
+pub const BLOCKED: f32 = 3.0;
 
 /// What a driver wants of a truck this step: a speed along the way it faces,
 /// and which way to steer, -1 left, 0 straight, 1 right.
@@ -65,14 +75,22 @@ struct Want {
 }
 
 impl Driver {
-    /// This step's input for `truck` to follow `route`, or to stop where there
-    /// is none.
-    pub fn input(&mut self, truck: &Truck, route: Option<&Route>, tuning: &DriverTuning, truck_tuning: &TruckTuning) -> Input {
-        let Some(route) = route else {
+    /// This step's input for `truck` to follow `line`, a route along the
+    /// lanes, or to stop where there is none. `clear` is how far ahead of its
+    /// nose its way is clear of the cars it follows.
+    pub fn input(
+        &mut self,
+        truck: &Truck,
+        line: Option<&[Vec2]>,
+        clear: f32,
+        tuning: &DriverTuning,
+        truck_tuning: &TruckTuning,
+    ) -> Input {
+        let Some(line) = line.filter(|line| !line.is_empty()) else {
             *self = Driver::default();
             return to_speed(truck, 0.0, 0);
         };
-        let mut path: Vec<Vec2> = route.cells.iter().map(|&cell| middle(cell)).collect();
+        let mut path: Vec<Vec2> = line.to_vec();
         // On the yard's cell already: on to its middle, inside the yard.
         if path.len() == 1 {
             path.insert(0, truck.pos);
@@ -124,7 +142,17 @@ impl Driver {
             for (to_turn, _) in turns(&path, done).take_while(|&(to_turn, _)| to_turn < 6.0 * CELL) {
                 most = most.min((tuning.corner * tuning.corner + 2.0 * braking * to_turn).sqrt());
             }
-            Want { speed: most, steer: toward }
+            let for_car = (2.0 * braking * (clear - tuning.follow_gap).max(0.0)).sqrt();
+            // Held up by a car for long, it backs up to let it by.
+            self.blocked = if for_car < most && speed.abs() < tuning.stuck_speed { self.blocked + 1 } else { 0 };
+            if self.blocked > (BLOCKED / DT) as u32 {
+                self.back(tuning);
+                return to_speed(truck, 0.0, toward);
+            }
+            Want {
+                speed: most.min(for_car),
+                steer: toward,
+            }
         };
         if want.speed < tuning.stuck_speed && cos < 0.0 && speed.abs() < tuning.stuck_speed {
             self.back(tuning);
@@ -140,7 +168,7 @@ impl Driver {
     fn back(&mut self, tuning: &DriverTuning) {
         *self = Driver {
             backing: (tuning.back_up / DT) as u32,
-            stuck: 0,
+            ..Driver::default()
         };
     }
 }
@@ -164,42 +192,6 @@ fn to_speed(truck: &Truck, want: f32, steer: i32) -> Input {
         right: steer > 0,
         ..Input::NONE
     }
-}
-
-/// How far along `path` the point of it nearest `point` is, among its first
-/// few legs: the route starts on the truck's cell, so it is near the start.
-fn along_path(path: &[Vec2], point: Vec2) -> f32 {
-    let mut best = (f32::MAX, 0.0);
-    let mut before = 0.0;
-    for leg in path.windows(2).take(4) {
-        let (a, b) = (leg[0], leg[1]);
-        let long = (b - a).length();
-        let t = ((point - a).dot(b - a) / (long * long)).clamp(0.0, 1.0);
-        let off = (a + (b - a) * t - point).length();
-        if off < best.0 {
-            best = (off, before + t * long);
-        }
-        before += long;
-    }
-    best.1
-}
-
-/// The length of `path` from its start.
-fn length(path: &[Vec2]) -> f32 {
-    path.windows(2).map(|leg| (leg[1] - leg[0]).length()).sum()
-}
-
-/// The point `at` pixels along `path`, or its end.
-fn point_along(path: &[Vec2], at: f32) -> Vec2 {
-    let mut left = at;
-    for leg in path.windows(2) {
-        let long = (leg[1] - leg[0]).length();
-        if left <= long {
-            return leg[0] + (leg[1] - leg[0]) * (left / long);
-        }
-        left -= long;
-    }
-    path[path.len() - 1]
 }
 
 /// Each turn of `path` past `done` pixels along it: how far ahead it is, and

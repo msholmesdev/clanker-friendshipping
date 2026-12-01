@@ -291,7 +291,7 @@ pub fn draw(d: &mut DrawList, look: &Look, heading: f32) {
             Stripe::Dropoff => look.palette.dropoff,
             Stripe::Goods(at) => look.goods[at],
         };
-        look.truck(d, pos, heading, cab, stripe, id);
+        look.truck(d, pos, heading, cab, Some(stripe), id);
     }
     for (at, (pos, turns, family)) in STREET_CARS.into_iter().enumerate() {
         let id = (PARKED_CARS.len() + at) as u32;

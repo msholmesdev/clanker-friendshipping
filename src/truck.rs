@@ -13,7 +13,7 @@ use std::f32::consts::{PI, TAU};
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::collide::{TurnedBox, way_out};
+use crate::collide::{TurnedBox, way_out, way_out_of_box};
 use crate::look::{TRUCK_LENGTH, TRUCK_WIDTH};
 
 /// Half a truck's length and width.
@@ -140,6 +140,12 @@ impl Truck {
         let body = self.body();
         solids.iter().any(|&solid| way_out(&body, solid).is_some())
     }
+
+    /// Whether its box overlaps a solid or one of `boxes`.
+    pub fn inside_any_of(&self, solids: &[Rect], boxes: &[TurnedBox]) -> bool {
+        let body = self.body();
+        self.inside_any(solids) || boxes.iter().any(|other| way_out_of_box(&body, other).is_some())
+    }
 }
 
 /// An angle brought back between −π and π.
@@ -157,6 +163,12 @@ pub fn wrapped(angle: f32) -> f32 {
 /// reverse, Left and Right steer, `a` the handbrake. Solids stop its whole box.
 /// Returns the speed of the hardest hit into a solid this step, if any.
 pub fn drive(truck: &mut Truck, input: &Input, tuning: &TruckTuning, solids: &[Rect]) -> Option<f32> {
+    drive_among(truck, input, tuning, solids, &[])
+}
+
+/// [`drive`] among `boxes` as well, turned boxes that stop the truck as a
+/// solid does: the cars.
+pub fn drive_among(truck: &mut Truck, input: &Input, tuning: &TruckTuning, solids: &[Rect], boxes: &[TurnedBox]) -> Option<f32> {
     let before = *truck;
     let handbrake = input.a;
 
@@ -221,9 +233,9 @@ pub fn drive(truck: &mut Truck, input: &Input, tuning: &TruckTuning, solids: &[R
     }
 
     truck.pos += truck.velocity * DT;
-    let hit = push_out(truck, tuning, solids);
+    let hit = push_out(truck, tuning, solids, boxes);
     // Wedged between solids it cannot leave: it stays where it was, stopped.
-    if truck.inside_any(solids) {
+    if truck.inside_any_of(solids, boxes) {
         *truck = Truck {
             velocity: Vec2::ZERO,
             ..before
@@ -234,12 +246,16 @@ pub fn drive(truck: &mut Truck, input: &Input, tuning: &TruckTuning, solids: &[R
 
 /// Pushes a truck out of every solid it overlaps, by the shortest way, and
 /// takes away its speed into each. Returns the speed of the hardest hit.
-fn push_out(truck: &mut Truck, tuning: &TruckTuning, solids: &[Rect]) -> Option<f32> {
+fn push_out(truck: &mut Truck, tuning: &TruckTuning, solids: &[Rect], boxes: &[TurnedBox]) -> Option<f32> {
     let mut hit: Option<f32> = None;
     for _ in 0..PASSES {
         let mut moved = false;
-        for &solid in solids {
-            let Some(out) = way_out(&truck.body(), solid) else {
+        for at in 0..solids.len() + boxes.len() {
+            let out = match solids.get(at) {
+                Some(&solid) => way_out(&truck.body(), solid),
+                None => way_out_of_box(&truck.body(), &boxes[at - solids.len()]),
+            };
+            let Some(out) = out else {
                 continue;
             };
             let normal = out.normalized();

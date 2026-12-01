@@ -66,6 +66,16 @@ fn the_auto_steer_drives_from_every_pickup_to_every_drop_off() {
             world.truck = Truck::parked(yard.center(), 0.0);
             world.camera = world.camera_target();
             world.target = Some(to);
+            // No traffic, so the bound is the driver's alone: `tests/traffic.rs`
+            // drives among cars.
+            world.tuning.traffic.count = 0;
+            world.traffic.cars.clear();
+            // Nothing waits at the docks, so the truck takes no load and the
+            // GPS stays on `to`.
+            for dock in &mut world.goods.docks {
+                dock.load = None;
+                dock.restock = u32::MAX;
+            }
             let drive = auto_drive(&mut world, bound(cells));
             report.push(format!(
                 "{} to {}: {cells} cells, {:.1} s, {} bumps{}",
@@ -195,7 +205,11 @@ fn b_turns_the_auto_steer_on_and_off_and_any_driving_key_takes_the_wheel() {
 #[test]
 fn with_no_target_the_auto_steer_brakes_to_a_stop_and_holds_it() {
     let mut world = World::new(1, Tuning::default());
-    for _ in 0..90 {
+    // Up to 150 pixels a second, however the truck is tuned.
+    for _ in 0..600 {
+        if world.truck.along() > 150.0 {
+            break;
+        }
         world.step(&Input { up: true, ..Input::NONE }, &mut Vec::new());
     }
     assert!(world.truck.along() > 150.0);

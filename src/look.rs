@@ -366,14 +366,14 @@ impl Look<'_> {
     }
 
     /// A truck, its middle on `pos`: a trailer with a stripe in the color of its
-    /// load, and a cab.
+    /// load, if it has one, and a cab.
     pub fn truck(
         &self,
         d: &mut DrawList,
         pos: Vec2,
         heading: f32,
         cab: Family,
-        stripe: Color,
+        stripe: Option<Color>,
         id: u32,
     ) {
         let p = self.palette;
@@ -385,7 +385,9 @@ impl Look<'_> {
         match self.style {
             Style::Flat => {
                 part(pos, Rect::new(-30.0, -11.0, 42.0, 22.0), 5.0, p.trailer);
-                part(pos, Rect::new(-24.0, -3.0, 28.0, 6.0), 3.0, stripe);
+                if let Some(stripe) = stripe {
+                    part(pos, Rect::new(-24.0, -3.0, 28.0, 6.0), 3.0, stripe);
+                }
                 part(pos, Rect::new(15.0, -10.0, 15.0, 20.0), 5.0, cab);
             }
             Style::TopDown => {
@@ -397,7 +399,9 @@ impl Look<'_> {
                 );
                 part(pos + vec2(-4.0, 5.0), whole, 4.0, p.shadow);
                 part(pos, Rect::new(-30.0, -11.0, 41.0, 22.0), 3.0, p.trailer);
-                part(pos, Rect::new(-25.0, -3.0, 29.0, 6.0), 2.0, stripe);
+                if let Some(stripe) = stripe {
+                    part(pos, Rect::new(-25.0, -3.0, 29.0, 6.0), 2.0, stripe);
+                }
                 part(pos, Rect::new(13.0, -10.0, 17.0, 20.0), 4.0, cab);
                 part(pos, Rect::new(23.5, -7.0, 3.5, 14.0), 1.0, p.ink);
             }

@@ -16,15 +16,15 @@ skid = "#2a283838"        # skid marks on the ground, translucent
 # Left and Right steer, Space or Z the handbrake. Speeds are pixels a second;
 # the truck is 60 pixels long.
 [truck]
-accel = 200.0             # pixels per second squared, on the throttle
+accel = 100.0             # pixels per second squared, on the throttle
 brake = 420.0             # pixels per second squared, braking either way
 reverse_accel = 140.0     # pixels per second squared, in reverse
-max_speed = 600.0         # the fastest forward
+max_speed = 500.0         # the fastest forward
 max_reverse = 110.0       # the fastest in reverse
-turn_rate = 2.2           # radians per second at full steer
+turn_rate = 1.8           # radians per second at full steer
 turn_speed = 120.0        # the speed at which the steer is full: slower turns less
 pivot = 12.0              # pixels behind the middle the truck turns about; 0 turns on the spot
-grip = 8.0                # sideways speed lost per second: lower slides more
+grip = 5.0                # sideways speed lost per second: lower slides more
 drag = 0.25               # speed lost per second, as a share
 roll = 24.0               # pixels per second squared lost to the road, so a coasting truck stops
 handbrake_grip = 1.2      # the grip while the handbrake is held
@@ -46,6 +46,35 @@ slack = 0.04              # how far off the way it may face, as a sine, before i
 stuck_speed = 20.0        # slower than this while it means to move...
 stuck_time = 0.5          # ...for this many seconds, it is stuck and backs up
 back_up = 1.5             # the most seconds it backs up for at a time
+follow_gap = 16.0         # pixels it keeps between its nose and a car it follows
+
+# The delivery loop. Each pickup has one load waiting at a time, of type A for
+# any drop-off or B for one only. A truck stopped in a pickup's yard with its
+# trailer empty takes the load; stopped in a drop-off's yard that takes it, it
+# delivers it and is paid base x cells of road x pay_a or pay_b x (1 + rarity).
+[loads]
+restock = 20.0            # seconds before a pickup has a new load after its last is taken
+b_chance = 0.35           # the share of loads that are type B
+rarity = 0.15             # the rarity roll is from 0 up to this
+base = 1.0                # currency for each cell of road from pickup to drop-off
+pay_a = 1.0               # type A's pay, any drop-off
+pay_b = 1.6               # type B's pay, one drop-off
+load_speed = 40.0         # pixels per second: slower than this in a yard, a truck loads or unloads
+
+# The city's cars. They drive round the truck, on the right-hand side of the
+# road, each to a road cell picked at random and then on to the next; they
+# slow for bends, stop for the truck and give way to each other.
+[traffic]
+count = 40                # cars round the truck
+reach = 24                # cells from the truck they live in; farther and out of view, they go
+cruise = 170.0            # pixels per second on a straight road
+accel = 110.0             # pixels per second squared, speeding up
+brake = 320.0             # pixels per second squared, braking
+lateral = 300.0           # pixels per second squared across the way round a bend: how slow a corner is
+gap = 10.0                # pixels between a car's nose and what is ahead when it stops
+patience = 3.0            # seconds a car waits behind a car stuck for no reason before it goes through
+trip_min = 8              # the fewest cells, as the crow flies, a trip goes
+trip_max = 30             # and the most
 
 # How the view follows the truck.
 [camera]

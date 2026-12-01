@@ -1,0 +1,702 @@
+{
+ "replay": 1,
+ "game": "friendshipping",
+ "commit": "94fe251f550dc508411ce2cdd04dbe7c7d026365",
+ "dirty": true,
+ "assets": [
+  {
+   "frame": 0,
+   "hash": "a099e69a2c3b6f67"
+  }
+ ],
+ "start": {
+  "seed": 1,
+  "tuning": {
+   "style": "top_down",
+   "palette": "desert_noon",
+   "goods": [
+    "#e0795d",
+    "#d9a441",
+    "#3e8f8a",
+    "#6a86c2",
+    "#9b6fa6",
+    "#d47a98"
+   ],
+   "brake_light": "#ff5a4a",
+   "skid": "#2a283838",
+   "truck": {
+    "accel": 100.0,
+    "brake": 420.0,
+    "reverse_accel": 140.0,
+    "max_speed": 500.0,
+    "max_reverse": 110.0,
+    "turn_rate": 1.8,
+    "turn_speed": 120.0,
+    "pivot": 12.0,
+    "grip": 5.0,
+    "drag": 0.25,
+    "roll": 24.0,
+    "handbrake_grip": 1.2,
+    "handbrake": 120.0,
+    "bounce": 0.25,
+    "scrape": 3.0,
+    "bump_speed": 50.0,
+    "skid_speed": 45.0
+   },
+   "driver": {
+    "cruise": 300.0,
+    "corner": 90.0,
+    "braking": 0.5,
+    "look_ahead": 64.0,
+    "look_ahead_time": 0.3,
+    "slack": 0.04,
+    "stuck_speed": 20.0,
+    "stuck_time": 0.5,
+    "back_up": 1.5,
+    "follow_gap": 16.0
+   },
+   "loads": {
+    "restock": 20.0,
+    "b_chance": 0.35,
+    "rarity": 0.15,
+    "base": 1.0,
+    "pay_a": 1.0,
+    "pay_b": 1.6,
+    "load_speed": 40.0
+   },
+   "traffic": {
+    "count": 40,
+    "reach": 24,
+    "cruise": 170.0,
+    "accel": 110.0,
+    "brake": 320.0,
+    "lateral": 300.0,
+    "gap": 10.0,
+    "patience": 3.0,
+    "trip_min": 8,
+    "trip_max": 30
+   },
+   "camera": {
+    "look_ahead": 0.5,
+    "follow": 4.0
+   },
+   "palettes": {
+    "desert_noon": {
+     "name": "DESERT NOON",
+     "ground": "#e6d2b8",
+     "sidewalk": "#f2e6d5",
+     "curb": "#d3b99b",
+     "road": "#8a8592",
+     "lot": "#7a7582",
+     "lane": "#f4ebdd",
+     "terracotta": {
+      "roof": "#de9a80",
+      "face": "#c47e66",
+      "deep": "#a6654f"
+     },
+     "sand": {
+      "roof": "#eed2a8",
+      "face": "#d8b78a",
+      "deep": "#bc9a6f"
+     },
+     "teal": {
+      "roof": "#93b6b2",
+      "face": "#729895",
+      "deep": "#587d7b"
+     },
+     "lilac": {
+      "roof": "#bcaacb",
+      "face": "#9f8db2",
+      "deep": "#827198"
+     },
+     "grass": "#b3bc9c",
+     "tree": "#8c9c80",
+     "tree_light": "#a3b293",
+     "water": "#9dc3c0",
+     "pickup": "#e0795d",
+     "dropoff": "#3e8088",
+     "trailer": "#f7f0e6",
+     "window": "#f5e6d0",
+     "ink": "#3b3848",
+     "ink_text": "#f7f0e6",
+     "shadow": "#3b384829"
+    },
+    "slate_tide": {
+     "name": "SLATE TIDE",
+     "ground": "#ccd8d4",
+     "sidewalk": "#e9eeec",
+     "curb": "#b4c4c0",
+     "road": "#6d7480",
+     "lot": "#5f6672",
+     "lane": "#eef2f0",
+     "terracotta": {
+      "roof": "#d69c88",
+      "face": "#bb826e",
+      "deep": "#9d6a59"
+     },
+     "sand": {
+      "roof": "#e7d4b6",
+      "face": "#cfba99",
+      "deep": "#b39d7d"
+     },
+     "teal": {
+      "roof": "#82a6ab",
+      "face": "#668c92",
+      "deep": "#4f7379"
+     },
+     "lilac": {
+      "roof": "#aba8c6",
+      "face": "#8f8bad",
+      "deep": "#747192"
+     },
+     "grass": "#a9bfa9",
+     "tree": "#83a089",
+     "tree_light": "#9ab59f",
+     "water": "#8cb7bd",
+     "pickup": "#da8160",
+     "dropoff": "#2e6f79",
+     "trailer": "#f4f6f4",
+     "window": "#eaf0ee",
+     "ink": "#2c3843",
+     "ink_text": "#f4f6f4",
+     "shadow": "#2c384329"
+    },
+    "twilight": {
+     "name": "TWILIGHT",
+     "ground": "#4d4968",
+     "sidewalk": "#5e5a7b",
+     "curb": "#3f3c5a",
+     "road": "#2f2d44",
+     "lot": "#27253a",
+     "lane": "#e8c597",
+     "terracotta": {
+      "roof": "#c98b7b",
+      "face": "#a6705f",
+      "deep": "#855a4e"
+     },
+     "sand": {
+      "roof": "#ddbe98",
+      "face": "#bc9e7b",
+      "deep": "#9a8162"
+     },
+     "teal": {
+      "roof": "#7b98a4",
+      "face": "#627e8a",
+      "deep": "#4b6571"
+     },
+     "lilac": {
+      "roof": "#9c90ba",
+      "face": "#7f739e",
+      "deep": "#645983"
+     },
+     "grass": "#56706f",
+     "tree": "#415a5a",
+     "tree_light": "#5b7774",
+     "water": "#5e7e96",
+     "pickup": "#f0a27a",
+     "dropoff": "#8ccfc6",
+     "trailer": "#ede3da",
+     "window": "#f2c98a",
+     "ink": "#f1e7de",
+     "ink_text": "#2e2c45",
+     "shadow": "#100e1e52"
+    },
+    "rose_dawn": {
+     "name": "ROSE DAWN",
+     "ground": "#edd1c6",
+     "sidewalk": "#f8eae4",
+     "curb": "#ddb8aa",
+     "road": "#978b9c",
+     "lot": "#85798a",
+     "lane": "#fff6f0",
+     "terracotta": {
+      "roof": "#e2a28d",
+      "face": "#c98670",
+      "deep": "#ab6c5a"
+     },
+     "sand": {
+      "roof": "#f2d7b2",
+      "face": "#dcbe95",
+      "deep": "#c0a179"
+     },
+     "teal": {
+      "roof": "#9ebbb8",
+      "face": "#81a19e",
+      "deep": "#688785"
+     },
+     "lilac": {
+      "roof": "#c8b4d0",
+      "face": "#ac97b6",
+      "deep": "#8f7b9a"
+     },
+     "grass": "#b8c3a4",
+     "tree": "#95a586",
+     "tree_light": "#a9b796",
+     "water": "#a8cec9",
+     "pickup": "#d8705a",
+     "dropoff": "#468a8d",
+     "trailer": "#fff8f3",
+     "window": "#fbede4",
+     "ink": "#483846",
+     "ink_text": "#fff8f3",
+     "shadow": "#48384626"
+    }
+   }
+  }
+ },
+ "script": [
+  {
+   "frames": 1,
+   "input": {
+    "b": true
+   }
+  },
+  {
+   "frames": 3298
+  }
+ ],
+ "tuning": [],
+ "hashes": [
+  {
+   "frame": 30,
+   "hash": "aa937106e265747d"
+  },
+  {
+   "frame": 60,
+   "hash": "6fef673cc6655a26"
+  },
+  {
+   "frame": 90,
+   "hash": "db06863d189cb3b1"
+  },
+  {
+   "frame": 120,
+   "hash": "b71081ec21b56baf"
+  },
+  {
+   "frame": 150,
+   "hash": "39b218605d3841ee"
+  },
+  {
+   "frame": 180,
+   "hash": "50303701af7d736d"
+  },
+  {
+   "frame": 210,
+   "hash": "a70580bf3d2f41be"
+  },
+  {
+   "frame": 240,
+   "hash": "b17dcd6bdb4ed78f"
+  },
+  {
+   "frame": 270,
+   "hash": "1ed848877679d066"
+  },
+  {
+   "frame": 300,
+   "hash": "9b9b03afdd06bfc8"
+  },
+  {
+   "frame": 330,
+   "hash": "8e4f3884b8b02f20"
+  },
+  {
+   "frame": 360,
+   "hash": "91047cc58e58b7ad"
+  },
+  {
+   "frame": 390,
+   "hash": "a3dacd151ec1fb62"
+  },
+  {
+   "frame": 420,
+   "hash": "6bc4c549da4c6183"
+  },
+  {
+   "frame": 450,
+   "hash": "fd23eba1df293765"
+  },
+  {
+   "frame": 480,
+   "hash": "0e2a89809abc3972"
+  },
+  {
+   "frame": 510,
+   "hash": "a9daa78997bbc56d"
+  },
+  {
+   "frame": 540,
+   "hash": "c396fb7c836213f6"
+  },
+  {
+   "frame": 570,
+   "hash": "58a94f142d588cde"
+  },
+  {
+   "frame": 600,
+   "hash": "6d8713e13a34f18a"
+  },
+  {
+   "frame": 630,
+   "hash": "dd6c6930a8105e0b"
+  },
+  {
+   "frame": 660,
+   "hash": "7cd2c01c9fc76716"
+  },
+  {
+   "frame": 690,
+   "hash": "96f6256f4d6e8016"
+  },
+  {
+   "frame": 720,
+   "hash": "2a49b3aefb105acc"
+  },
+  {
+   "frame": 750,
+   "hash": "a7e51e26d072b9f7"
+  },
+  {
+   "frame": 780,
+   "hash": "de77a92e41fe35a4"
+  },
+  {
+   "frame": 810,
+   "hash": "1361b34562f0af59"
+  },
+  {
+   "frame": 840,
+   "hash": "9b68578787f6e90f"
+  },
+  {
+   "frame": 870,
+   "hash": "e38214c95ca7a193"
+  },
+  {
+   "frame": 900,
+   "hash": "3e36c1efa4cdf799"
+  },
+  {
+   "frame": 930,
+   "hash": "32896bbe54d191bd"
+  },
+  {
+   "frame": 960,
+   "hash": "735336a56b365774"
+  },
+  {
+   "frame": 990,
+   "hash": "f99eb7b51f31ca6c"
+  },
+  {
+   "frame": 1020,
+   "hash": "fd4850e8ea49e8eb"
+  },
+  {
+   "frame": 1050,
+   "hash": "81fd3d878c769940"
+  },
+  {
+   "frame": 1080,
+   "hash": "07299e03f987a503"
+  },
+  {
+   "frame": 1110,
+   "hash": "567888d9eb5626aa"
+  },
+  {
+   "frame": 1140,
+   "hash": "8f4fd983ab173ccf"
+  },
+  {
+   "frame": 1170,
+   "hash": "ff2f08bcfcd6fa59"
+  },
+  {
+   "frame": 1200,
+   "hash": "500b15dbbf7388b2"
+  },
+  {
+   "frame": 1230,
+   "hash": "ef5416b0dc49bb8d"
+  },
+  {
+   "frame": 1260,
+   "hash": "553e576a0e1b339d"
+  },
+  {
+   "frame": 1290,
+   "hash": "be05df4218bf6485"
+  },
+  {
+   "frame": 1320,
+   "hash": "90a6b06de003c066"
+  },
+  {
+   "frame": 1350,
+   "hash": "480e83fa00ee981d"
+  },
+  {
+   "frame": 1380,
+   "hash": "355054c4d195775c"
+  },
+  {
+   "frame": 1410,
+   "hash": "4a57d8048d362b42"
+  },
+  {
+   "frame": 1440,
+   "hash": "a72dcca1bd99e8fe"
+  },
+  {
+   "frame": 1470,
+   "hash": "20dc41bf833a4bbf"
+  },
+  {
+   "frame": 1500,
+   "hash": "5a019730a9eabef4"
+  },
+  {
+   "frame": 1530,
+   "hash": "d873887254bcecca"
+  },
+  {
+   "frame": 1560,
+   "hash": "dbc549c35dcda10f"
+  },
+  {
+   "frame": 1590,
+   "hash": "3a51790597b45b25"
+  },
+  {
+   "frame": 1620,
+   "hash": "561f43e8c2229999"
+  },
+  {
+   "frame": 1650,
+   "hash": "467508568e78ac90"
+  },
+  {
+   "frame": 1680,
+   "hash": "18bf19734ed543dc"
+  },
+  {
+   "frame": 1710,
+   "hash": "e3fa683b174ae9a4"
+  },
+  {
+   "frame": 1740,
+   "hash": "d64d878e3e1d9be4"
+  },
+  {
+   "frame": 1770,
+   "hash": "81704dddf88642df"
+  },
+  {
+   "frame": 1800,
+   "hash": "33020b02cd6bf329"
+  },
+  {
+   "frame": 1830,
+   "hash": "f1ba9fd3b36d0d65"
+  },
+  {
+   "frame": 1860,
+   "hash": "05a4f298d451b9ae"
+  },
+  {
+   "frame": 1890,
+   "hash": "aefdc2c072c17776"
+  },
+  {
+   "frame": 1920,
+   "hash": "58ecf3fb4882fec1"
+  },
+  {
+   "frame": 1950,
+   "hash": "e02d0ffc9b29d104"
+  },
+  {
+   "frame": 1980,
+   "hash": "024a90898323d8c2"
+  },
+  {
+   "frame": 2010,
+   "hash": "e74722c018c4dbcc"
+  },
+  {
+   "frame": 2040,
+   "hash": "e7dd18eb19380d39"
+  },
+  {
+   "frame": 2070,
+   "hash": "77b06ed2e3c846b1"
+  },
+  {
+   "frame": 2100,
+   "hash": "b5adf1006748ff59"
+  },
+  {
+   "frame": 2130,
+   "hash": "41a9f9d8e3f98768"
+  },
+  {
+   "frame": 2160,
+   "hash": "b9b2764dba4f3c69"
+  },
+  {
+   "frame": 2190,
+   "hash": "12df7d283d8bfe7b"
+  },
+  {
+   "frame": 2220,
+   "hash": "75df3b915e50c970"
+  },
+  {
+   "frame": 2250,
+   "hash": "c6004c0327ab8f39"
+  },
+  {
+   "frame": 2280,
+   "hash": "4b2cd6afca15f666"
+  },
+  {
+   "frame": 2310,
+   "hash": "08c6c9e017927f8e"
+  },
+  {
+   "frame": 2340,
+   "hash": "39680c5511370c64"
+  },
+  {
+   "frame": 2370,
+   "hash": "e4c1927bee829981"
+  },
+  {
+   "frame": 2400,
+   "hash": "7569705cfff7aad4"
+  },
+  {
+   "frame": 2430,
+   "hash": "030b05b1182173d3"
+  },
+  {
+   "frame": 2460,
+   "hash": "4e4863bd48e14da3"
+  },
+  {
+   "frame": 2490,
+   "hash": "21edc25eb3adf2d2"
+  },
+  {
+   "frame": 2520,
+   "hash": "1a2dc82c40c0dc1c"
+  },
+  {
+   "frame": 2550,
+   "hash": "d972a196f14102bb"
+  },
+  {
+   "frame": 2580,
+   "hash": "5630b362810db1ca"
+  },
+  {
+   "frame": 2610,
+   "hash": "c22b18199bd40fa1"
+  },
+  {
+   "frame": 2640,
+   "hash": "df8afda2f48cdf33"
+  },
+  {
+   "frame": 2670,
+   "hash": "2e01043d38cd55ec"
+  },
+  {
+   "frame": 2700,
+   "hash": "aca7a41afa478dee"
+  },
+  {
+   "frame": 2730,
+   "hash": "27601c598b775345"
+  },
+  {
+   "frame": 2760,
+   "hash": "3d85cdada7a9671b"
+  },
+  {
+   "frame": 2790,
+   "hash": "3f404fcf36a9fdc7"
+  },
+  {
+   "frame": 2820,
+   "hash": "f27f6581f9ae6c22"
+  },
+  {
+   "frame": 2850,
+   "hash": "17477fe578973df6"
+  },
+  {
+   "frame": 2880,
+   "hash": "5eb33d49ad7ded55"
+  },
+  {
+   "frame": 2910,
+   "hash": "4745ff89be7b7e32"
+  },
+  {
+   "frame": 2940,
+   "hash": "79843f39538085ed"
+  },
+  {
+   "frame": 2970,
+   "hash": "4569a3af6db6e740"
+  },
+  {
+   "frame": 3000,
+   "hash": "974bf827b0fe8904"
+  },
+  {
+   "frame": 3030,
+   "hash": "d1ec05ee472cd1a5"
+  },
+  {
+   "frame": 3060,
+   "hash": "65e1345b3c1d3fec"
+  },
+  {
+   "frame": 3090,
+   "hash": "86f58c9abf28a667"
+  },
+  {
+   "frame": 3120,
+   "hash": "1f81721108cc5f12"
+  },
+  {
+   "frame": 3150,
+   "hash": "40f43d0cdf74e95b"
+  },
+  {
+   "frame": 3180,
+   "hash": "1a5d367905a67118"
+  },
+  {
+   "frame": 3210,
+   "hash": "1ed8e180592173fc"
+  },
+  {
+   "frame": 3240,
+   "hash": "9006a718e17f8842"
+  },
+  {
+   "frame": 3270,
+   "hash": "ec1b970067b330d9"
+  },
+  {
+   "frame": 3299,
+   "hash": "0368dee8490369c1"
+  }
+ ],
+ "goal": "first_pickup"
+}

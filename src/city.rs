@@ -286,6 +286,8 @@ pub struct City {
     pub solids: Vec<Rect>,
     /// The solid on each cell, row by row, as an index into `solids`.
     solid_at: Vec<Option<u32>>,
+    /// Whether each cell is road, row by row.
+    road_at: Vec<bool>,
     /// The distance field of each site, by its index in `sites`.
     fields: Fields,
     /// Where the player's truck starts: the middle of the map's `start` cell.
@@ -522,9 +524,17 @@ impl City {
             marks,
             solids,
             solid_at,
+            road_at: uses.iter().map(|&cell| cell == Use::Road).collect(),
             fields: Fields(fields),
             start,
         })
+    }
+
+    /// Whether the cell at `col`, `row` is road; false off the map.
+    pub fn is_road(&self, col: i64, row: i64) -> bool {
+        (0..i64::from(self.cols)).contains(&col)
+            && (0..i64::from(self.rows)).contains(&row)
+            && self.road_at[(row * i64::from(self.cols) + col) as usize]
     }
 
     pub fn map(&self) -> &Map {

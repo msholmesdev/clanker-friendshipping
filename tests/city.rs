@@ -246,6 +246,9 @@ fn the_truck_drives_from_one_corner_of_the_city_to_the_other() {
     let half = CELL / 2.0;
     let points = [vec2(x, half), vec2(x, height - half), vec2(width - half, height - half)];
     let mut world = parked_at(vec2(half * 3.0, half), 0.0);
+    // This driver sees no cars: `tests/traffic.rs` drives among them.
+    world.tuning.traffic.count = 0;
+    world.traffic.cars.clear();
     let steps = drive_through(&mut world, &points, 300.0, 90.0, 60 * 150);
     let steps = steps.unwrap_or_else(|| panic!("stuck at {:?}", world.truck.pos));
     assert!(world.distance > width + height - 400.0, "drove {}", world.distance);

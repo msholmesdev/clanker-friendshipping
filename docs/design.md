@@ -8,14 +8,16 @@ Written 2026-11-29 from the owner's design reference of 2026-11-28, which was dr
 - Step 2, driving, is built, 2026-11-30: one truck drives, first on an open lot of 2560 × 1600 with nine solid buildings and now in the city of step 3, and the view follows it. Up is the throttle, Down the brake and then reverse, Left and Right steer, Space or Z the handbrake; since step 5 X is the auto-steer and the keys 1 to 4 the palette. "Step 2: what was built" below says how it drives.
 - Step 2 is not done: the owner has not driven it and tuned the feel, in `tuning.toml`'s `[truck]` and `[camera]`, which `cargo play` applies as the file is saved.
 - Step 3, the city as data, is built, 2026-11-30: `cargo play` drives the truck through a city of 200 × 200 cells of 64 pixels, 12,800 pixels a side, read from `assets/city.map`, which `scripts/make_city.py` writes. A minimap in the top-right corner shows the whole city, the 6 pickups and 6 drop-offs, the view and the truck. "Step 3: what was built" below has the rest. It waits on the owner's look at it in `cargo play`.
-- `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of a minute in the city, with X and Enter pressed at random: the truck slid in 272, hit something in 290, reached a pickup's yard in 46 and the GPS's target's in 20.
+- `cargo test` and `cargo lint` pass, and `cargo sim fuzz` found nothing in 300 runs of a minute in the city, with X and Enter pressed at random: the truck slid in 272, hit something in 290, reached a pickup's yard in 46 and the GPS's target's in 20. After step 6 it found nothing in 120 more runs of a minute: 10 took a load, and none delivered one in a minute of random keys. With the traffic it found nothing in 120 more: the truck hit something in 107, and 3 took a load.
 - The lot of step 2 is gone; the driving tests drive on an open lot of their own, made by hand as a map.
-- A top-down frame of the city takes 2.0 ms natively, and about 4 ms when a window draws it at 1920 × 1080 (A108).
+- A top-down frame of the city takes 2.1 ms natively with its traffic, and about 4 ms when a window draws it at 1920 × 1080 (A108). A step takes 0.3 ms with 40 cars.
 - Every frame must stay one the window can scale: see "The look on the engine". `tests/city.rs` fails on a frame that does not.
 - Step 4, routes, is built, 2026-11-30: each pickup and drop-off has a distance field over the road, the GPS draws the way from the truck to the site Enter picks, on the road and on the minimap, and `City::route_length` gives a route's `L` in cells. `--overlay` shows the target's field. "Step 4: what was built" below has the rest. It waits on the owner's look in `cargo play`.
 - The city's routes are short for the design: every pickup to every drop-off is 77 to 381 cells, about 16 to 81 seconds at 300 pixels a second, where the design asks 1 to 2 minutes for a short route. See the open question on the scale.
 - Step 5, auto-steer, is built, 2026-11-30: X hands the wheel to a driver that takes the truck along the GPS's route to the target's yard and stops there, by the same buttons a player presses; any driving key takes the wheel back. It drives from every pickup to every drop-off on its own, in 20 to 87 seconds. The palette moved from X to the keys 1 to 4. "Step 5: what was built" below has the rest. It waits on the owner's look in `cargo play`.
-- Next: the owner drives the city, tunes the truck in it, and watches the auto-steer; then step 6, the delivery loop.
+- Step 6, the delivery loop, is built, 2026-12-01: each pickup has a load waiting as a crate, type A, plain cardboard, for any drop-off, or B, in the color of its one drop-off, with a rarity roll; a truck stopped in a yard loads and unloads, and is paid `base × L × m_type × (1 + r)`; the GPS turns to the next site of the loop by itself, so X drives the whole loop. "Step 6: what was built" below has the rest. It waits on the owner's look in `cargo play`.
+- Traffic, the owner's ask of 2026-12-01 and not a step of the plan, is built: 40 cars, `[traffic]`'s `count`, drive round the truck on the right-hand side of the road, each on trips of its own to road cells picked at random; they slow for bends, stop short of the truck and of the car ahead, never drive into the truck, and the truck bumps off them. The auto-steer now keeps to the right-hand lane too, and slows and waits for cars. "Traffic: what was built" below has the rest. It waits on the owner's look in `cargo play`.
+- Next: the owner drives the city among the cars, tunes the truck and the traffic, and plays the loop; then step 7, the neglect bonus, the driver multiplier and the delivery board.
 - `Cargo.toml` pins an engine commit older than the engine beside this folder, and CI builds the pinned one, which lacks all of the above: `cargo ship pin` before a release.
 - "What changed from the first draft" at the end lists what this version changed, so the owner can check each change.
 
@@ -286,6 +288,7 @@ Each step ends with something that runs and a check. A step is roughly a session
    Built 2026-11-30, with the test: all 36 arrive within their bound.
 6. **The delivery loop.** DFs make goods, type A or B, with a rarity roll. Drive onto a DF to pick up and onto an RF to drop off; type B shows its one RF in its color. One load at a time. Goals for the first pickup and the first delivery.
    Done when: a route to the first delivery is in `scripts/routes/` and `cargo test` replays it, and the currency goes up.
+   Built 2026-12-01, with the tests: both hold.
 7. **Rewards, the board and tuning.** The reward formula, the neglect bonus and the driver multiplier, all from `tuning.toml`. A delivery board lists the loads with pay, distance and estimated time. The HUD shows currency, the load and its destination.
    Done when: short routes take 1 to 2 minutes, and each term of the formula has a test.
 8. **Bots.** 3 to 5 bot trucks drive with the auto-steer driver, pick one of the 4 closest DFs at random, and take goods from the same DFs as the player.
@@ -381,6 +384,35 @@ Built 2026-11-30.
 - **Tests:** `tests/autosteer.rs`: from every pickup to every drop-off with no input, each within its route's length at 200 pixels a second and 10 seconds more, never inside a solid; on the hand-made town of `tests/routes.rs`, facing west on a street a cell wide with its way east, it backs up and gets there within 20 seconds, and facing its way it gets there with no bump and stays stopped in the yard; X on and off and each driving key taking the wheel, with their events; with no target it brakes to a stop and shows its brake lights; and a run with it is the same every time. `tests/city.rs`'s palette test presses 1 to 4.
 - **Not done:** the owner has not watched it in `cargo play`. It keeps to the middle of a street, where a lane would look more like a driver, and it does not slow for anything but turns: there is nothing else on the road yet.
 
+## Step 6: what was built
+
+Built 2026-12-01.
+
+- **The goods** are `src/goods.rs`. Each pickup has a dock with at most one load waiting; all six have one at the start. A load is type B, for one drop-off picked at random, `b_chance` of the time, 35%, and type A, for any drop-off, otherwise; its rarity, `r`, is rolled from 0 up to `rarity`, 0.15, when it is made, and the step it was made on is kept for step 7's neglect bonus. Once a load is taken the dock makes the next after `restock` seconds, 20. All of it is the `[loads]` table of `tuning.toml`. The state holds the docks, the load on the truck, the money, the count of pickups and deliveries, and the last delivery, in `World::goods`.
+- **Loading.** A truck whose middle is in a pickup's yard, with its trailer empty and slower than `load_speed`, 40 pixels a second, takes the load there; one in the yard of a drop-off that takes its load, any for type A and its own for type B, delivers it. So it is "drive onto it and stop", the design's first choice of the open question. The title at the top left says what the yard does: `DF 2 - STOP TO LOAD`, `TRUCK FULL`, `NEXT LOAD IN 12 S`, `RF 3 - THIS LOAD IS FOR RF 1`, `PAID $164`.
+- **The pay** is `base × L × m_type × (1 + r)`, rounded, with `L` the road route from the load's pickup to the drop-off it is delivered at, in cells: `base` 1, `pay_a` 1, `pay_b` 1.6. A type A load is paid by the drop-off the driver picks, the provisional answer to the open question. Step 7 adds the neglect bonus and the driver multiplier. Today a delivery pays about 80 to 700.
+- **The GPS** turns by itself after each: from a pickup to the load's drop-off, or for type A the nearest by road; from a drop-off to the nearest pickup with a load waiting. Enter still picks any site. So the auto-steer, which keeps the wheel when the target changes, drives the whole loop on its own: from the start, DF 1 at 51 s, RF 1 at 80 s for $92, DF 4, RF 1 again at 128 s. It is what a bot of step 8 will do.
+- **The look.** A load waits as a crate of 30 pixels on its pickup's marker: plain cardboard, the sand family's face, for type A, and for type B the color of its drop-off. Each drop-off has its own color, the goods colors in order, RF 1 coral to RF 6 rose, and a crate of 22 pixels of it on its marker, so a colored crate says where it goes. The truck's trailer has a stripe in its load's color, and none when empty. The HUD has the money at scale 4 left of the minimap, `+$92` under it for four seconds after a delivery, and a third label, `LOAD B TO RF 2 - $164`, with a dot of the load's color, or `EMPTY - LOAD AT A DF`.
+- **Why crates and not rings.** A ring of RF 1's coral round its marker read as a pickup, whose marker is coral; and a type A load in the drop-off color matched RF 3's teal. Shapes keep the two apart: a ring is a site's kind, a crate is goods.
+- **Goals and routes:** `first_pickup` and `first_delivery`, with a route to each in `scripts/routes/`, replayed by `tests/deliveries.rs`. Each is the auto-steer's drive from the start, `b` and then no input, kept as the replay of `cargo sim run --input "b wait:N"` with its goal: a search of random buttons does not drive 3,000 frames down a road.
+- **Tests:** `tests/deliveries.rs`, on a town of 10 × 7 cells with one pickup and two drop-offs: a load at every pickup at the start and about a third type B over 200 seeds; a stopped truck takes the load and the GPS turns to the nearer drop-off, or a type B's own; the next load is ready 20 seconds later to the step, and the title counts it down; a truck too fast or full takes nothing; a type A load paid by its length at either drop-off, the money, the `+$` for four seconds; a type B load refused at the wrong drop-off and paid at its own; the formula; the crates, badges, stripe and HUD drawn; in the city, the auto-steer making two deliveries with no player in six minutes; a load out of place failing the check; a run the same every time and going on from a snapshot; and the routes. The auto-steer's drive from every pickup to every drop-off empties the docks first, so the GPS stays on its drop-off.
+- **Not done:** the owner has not played it. There is no delivery board, so the player cannot see what each pickup holds without driving there; the minimap does not show the loads; there is no sound for a pickup or a delivery.
+
+## Traffic: what was built
+
+Built 2026-12-01, at the owner's ask for "more driving": cars that drive themselves to places of their own, properly, on the road. They are the city's cars, not the bots of step 8, which drive trucks for pay.
+
+- **The cars** are `src/traffic.rs`: a `Traffic` in the state, `World::traffic`, with its own `Rng`, so the goods roll as they did. A car is 28 × 14, the mockups' car, drawn by `Look::car` in a building family's roof color, and stands among the buildings and trees in the order they are drawn. All its numbers are the `[traffic]` table of `tuning.toml`.
+- **Where they live.** 40 cars, `count`, live within 24 cells, `reach`, of the truck: at the start anywhere there but within 5 cells of it, and after that a car farther than 28 cells and out of view is gone and a new one comes on a road cell out of view. So there are about 4 on a screen wherever the truck drives, without a car for each of the city's 40,000 cells. Over three minutes of the auto-steer's loop about 750 come and go: the truck outdrives them.
+- **Trips.** A car drives to a road cell picked at random 8 to 30 cells away, `trip_min` and `trip_max`, and plans the next trip before it gets there, so it never stops for it. A trip is A* over the road cells, within a box round its two ends, with a cost for each cell and more for a turn, so it keeps to a street rather than zigzag; it never turns back but at a dead end, and it ends on a cell from which the road goes straight on.
+- **Lanes.** A trip's cells become a line through the middle of the right-hand lane of each run of road: a quarter of a street's width right of its middle, the middle of an avenue's right-hand cell. Where two lanes cross is a corner, where a run of road narrows or widens the lane moves over, and the corners are rounded into bends of up to 26 pixels. A car moves along that line, so it stays in its lane and on the road: a test checks every point of every car's way for three minutes.
+- **Speed.** A car keeps to 170 pixels a second, `cruise`, slows for each bend to the speed `lateral` allows round it, and slows and stops for what is on its way ahead: `gap`, 10 pixels, short of a car, and 40 short of the truck, so the truck has room to drive round it. It looks for the truck where it is and where it will be in the next second when the truck crosses its way, so it waits at a crossing the truck is about to take.
+- **Who goes first.** A car always gives way to the truck, but for one that is itself in the truck's way and does not face it: that one drives on out of it, and the auto-steer waits for it. Cars that wait for each other in a ring go in turn: in a ring through the truck the car that waits for the truck, and in one of cars alone the lowest id. A car at the end of a line that stands still for no reason the line can see, for `patience`, 3 seconds, lets the cars behind go through it for a moment. Over three minutes the cars move 99% of the time and wait 1.6 seconds at most for another car.
+- **The truck and a car.** A car never moves into the truck: it holds still. The truck bumps off a car as off a building, by its turned box and not a box round it (`truck::drive_among`, `collide::way_out_of_box`), with a `bumped` event; a car is never pushed.
+- **The auto-steer keeps right.** It follows the GPS's route along the right-hand lanes, the same lines the cars keep to (`traffic::route_line`), where it followed the middles of the cells. It slows to keep `follow_gap`, 16 pixels, behind a car on its way or straight ahead of its nose, and backs up when one holds it up for 3 seconds. From each pickup to the next drop-off through traffic it takes 47 to 95 seconds, with one bump into a car in all six; the step-5 test, from every pickup to every drop-off, now runs with no traffic, so its bound stays the driver's own, and all 36 still arrive in it. The loop from the start now reaches DF 1 at 55 seconds and RF 1 at 86, and the two routes in `scripts/routes/` were made again.
+- **Tests:** `tests/traffic.rs`, on a grid of 24 × 12 cells with streets, an avenue and no traffic of its own: a car in the right-hand lane of a street and of an avenue each way, to the pixel; a trip with as few turns as the grid allows and no turning back; a car that stops short of the truck parked in its lane and goes on when it leaves; one that stops behind the car ahead; the truck bumping off a car that stands still and never ending inside it; and a car off the road or inside the truck failing the check. In the city: 40 cars at the start, none beside the truck; three minutes of the auto-steer's loop, every car on the road and its way too, moving most of the time, none stuck for long, and the truck into a car at most twice; the auto-steer from each pickup to the next drop-off through traffic; the cars in view drawn and no others; and a run the same every time and going on from a snapshot. The driving tests' open lot and the corner-to-corner drive run with no traffic: they test the truck.
+- **Not done:** the owner has not seen it. The cars are not on the minimap. There are no traffic lights or stop signs: cars give way by who is on whose way. At the start the auto-steer, turning round toward DF 1, touches a building at 84 pixels a second: its new line along the lane leaves it less room to turn than the middle of the street did. A car stuck behind the truck parked in its lane waits for as long as the truck stays.
+
 ## Later phases
 
 | Phase | Name | What it adds |
@@ -398,20 +430,20 @@ Each phase should be playable before the next one starts. On this engine the ser
 About the game, from the first draft where they still apply:
 
 - [ ] Does auto-steer pay the same as manual driving, and does it need the GPS purchase?
-- [ ] For type A goods, is the reward set at pickup, or at drop-off from the RF the driver chooses?
+- [ ] For type A goods, is the reward set at pickup, or at drop-off from the RF the driver chooses? Step 6 pays it at drop-off, by the RF chosen.
 - [ ] Can trucks block or bump into each other?
-- [ ] Is pickup and drop-off done by driving onto the spot, or by stopping and pressing a button?
+- [ ] Is pickup and drop-off done by driving onto the spot, or by stopping and pressing a button? Step 6 loads a truck that stops in the yard, under `load_speed`, with no button.
 - [ ] Should earnings over the currency cap flow into the shared bank?
-- [ ] How should stop signs and stop lights work for bots?
+- [ ] How should stop signs and stop lights work for bots? The traffic has none: a car gives way to what is on its way, and the truck goes first.
 
 New with free driving:
 
 - [ ] What does leaving the road cost: nothing, a lower speed on grass and sidewalks, a fine, damage to the cargo?
-- [ ] What does hitting a building or a parked car cost?
+- [ ] What does hitting a building or a parked car cost? Or a car of the traffic: today the truck bumps off it, and nothing more.
 - [ ] Is there a handbrake, or does a drift come from speed and steering alone?
 - [ ] Does the truck bend between cab and trailer, or is it one rigid shape?
 - [ ] Is a route's distance for the reward still the road route, when a truck may cut across a lot?
-- [ ] Do bots stay on the road and in a lane? A bot that drifts across a park looks wrong; one that never does is easy to tell from a player.
+- [ ] Do bots stay on the road and in a lane? A bot that drifts across a park looks wrong; one that never does is easy to tell from a player. Since the traffic, the auto-steer keeps to the right-hand lane, as the cars do.
 
 About the look and the build:
 
@@ -424,6 +456,10 @@ About the look and the build:
 - [ ] Is the GPS line always there, or only once bought, as the design has it? Step 4 shows it whenever there is a target.
 - [ ] Is the city's grid too regular? Step 3's streets meet at right angles, with blocks joined here and there; curved roads, a river or districts with a look of their own are for the script to add.
 - [ ] Should water stop a truck? In step 3 a pond does, as a building does.
+- [ ] How many cars, and should they be on the minimap? 40 round the truck give about 4 on a screen. In multiplayer each player would need cars round them, or the traffic becomes city-wide.
+- [ ] Should a car stuck behind a truck parked in its lane turn round, or honk?
+- [ ] Should the GPS turn to the next site by itself after a pickup or a delivery, as step 6 has it, or wait for the player or the delivery board?
+- [ ] The goods colors hold the pickup's coral and the drop-off's teal, so RF 1's own color is the pickup color. Step 6 keeps them apart by shape, a crate for goods and a ring for a site; a set of six goods colors apart from both would be plainer.
 
 ## What changed from the first draft
 

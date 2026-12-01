@@ -1,7 +1,8 @@
 //! How the truck drives: it speeds up, stops, turns and slides, and solids stop
 //! its whole box, which never ends inside one. Every test sets the truck's
 //! tuning itself, so retuning `tuning.toml` does not break it, and drives on an
-//! open lot of its own with one building, so a new city does not either.
+//! open lot of its own with one building and no traffic, so a new city does
+//! not either.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -40,10 +41,11 @@ fn truck_tuning() -> TruckTuning {
 
 /// A world on the open lot with the truck parked at `pos`, facing `heading`.
 fn parked_at(pos: Vec2, heading: f32, truck: TruckTuning) -> World {
-    let tuning = Tuning {
+    let mut tuning = Tuning {
         truck,
         ..Tuning::default()
     };
+    tuning.traffic.count = 0;
     let mut world = World::in_city(1, tuning, common::open_lot());
     world.truck = Truck::parked(pos, heading);
     world.camera = world.camera_target();

@@ -70,3 +70,25 @@ pub fn way_out(turned: &TurnedBox, rect: Rect) -> Option<Vec2> {
     }
     best.map(|(overlap, away)| away * overlap)
 }
+
+/// The shortest move that takes `turned` out of `other`, another turned box,
+/// or None when they do not overlap: as [`way_out`], by the four axes of the
+/// two boxes.
+pub fn way_out_of_box(turned: &TurnedBox, other: &TurnedBox) -> Option<Vec2> {
+    let apart = turned.middle - other.middle;
+    let (forward, side) = turned.axes();
+    let (other_forward, other_side) = other.axes();
+    let mut best: Option<(f32, Vec2)> = None;
+    for axis in [forward, side, other_forward, other_side] {
+        let gap = apart.dot(axis);
+        let overlap = turned.reach(axis) + other.reach(axis) - gap.abs();
+        if overlap <= 0.0 {
+            return None;
+        }
+        if best.is_none_or(|(least, _)| overlap < least) {
+            let away = if gap < 0.0 { -axis } else { axis };
+            best = Some((overlap, away));
+        }
+    }
+    best.map(|(overlap, away)| away * overlap)
+}
