@@ -1,0 +1,28 @@
+[package]
+name = "friendshipping-server"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The SpacetimeDB module of online play. It is a workspace of its own, left out
+# of the game's: `spacetime publish` builds it for wasm32, and the game's
+# `cargo test` does not build SpacetimeDB. It builds the game in, for the city,
+# its routes and yards, and the pay: the server's rules are the game's.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+spacetimedb = "=2.16.3"
+friendshipping = { path = ".." }
+engine = { path = "../../clanker-engine/crates/engine" }
+
+# The module's tests run natively with SpacetimeDB's test datastore:
+# `cargo test` in this folder.
+[dev-dependencies]
+spacetimedb = { version = "=2.16.3", features = ["test-utils"] }
+
+[lints.rust]
+unsafe_code = "forbid"

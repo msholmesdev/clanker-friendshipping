@@ -661,6 +661,12 @@ impl City {
         (buildings, trees)
     }
 
+    /// Where the point `point` of the city is on the minimap in `frame`.
+    pub fn minimap_at(&self, frame: Rect, point: Vec2) -> Vec2 {
+        let scale = MINIMAP / (self.cols.max(self.rows) as f32 * CELL);
+        grow(frame, -MINIMAP_ROOM).pos() + point * scale
+    }
+
     /// The whole city small, in `frame`'s top-right: the roads, the parks and
     /// ponds, the sites, the view, the route to the target and the truck. The
     /// target's dot is larger, in a ring. Every part is tagged `minimap`.
@@ -668,7 +674,7 @@ impl City {
         let p = look.palette;
         let scale = MINIMAP / (self.cols.max(self.rows) as f32 * CELL);
         let inner = grow(frame, -MINIMAP_ROOM);
-        let at = |point: Vec2| inner.pos() + point * scale;
+        let at = |point: Vec2| self.minimap_at(frame, point);
         let small = |rect: Rect| Rect::new(inner.x + rect.x * scale, inner.y + rect.y * scale, rect.w * scale, rect.h * scale);
         d.round_rect(frame, MINIMAP_ROOM * 1.5, p.ink).tag("minimap", 0);
         d.rect(small(self.world), p.sidewalk).tag("minimap", 1);

@@ -16,11 +16,13 @@ serde.workspace = true
 [lints]
 workspace = true
 
-# `tools` holds the `sim`, `play`, `player` and `ship` binaries of this game.
-# Commands without `-p` act on the game alone.
+# `tools` holds the `sim`, `play`, `player` and `ship` binaries of this game,
+# and `online` the client of online play. Commands without `-p` act on the game
+# alone. `server/` is a workspace of its own, the SpacetimeDB module.
 [workspace]
 resolver = "3"
-members = ["tools"]
+members = ["tools", "online"]
+exclude = ["server"]
 
 # The engine is a library at a fixed place, beside this folder. Its crates are
 # read-only here.
@@ -31,6 +33,9 @@ play = { path = "../clanker-engine/crates/play" }
 ship = { path = "../clanker-engine/crates/ship" }
 friendshipping = { path = "." }
 serde = { version = "=1.0.229", features = ["derive"] }
+# The SpacetimeDB client of `online`, the version of the engine's and of the
+# `spacetime` command that publishes `server/`.
+spacetimedb-sdk = "=2.16.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

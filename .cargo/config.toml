@@ -2,4 +2,6 @@
 sim = "run -q -p tools --bin sim --"
 play = "run -q -p tools --bin play --"
 ship = "run -q -p tools --bin ship --"
+online = "run -q -p online --bin online --"
+online-check = "run -q -p online --bin online-check --"
 lint = "clippy --workspace --all-targets -- -D warnings"

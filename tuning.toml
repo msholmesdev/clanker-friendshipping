@@ -77,6 +77,23 @@ trip_min = 8              # the fewest cells, as the crow flies, a trip goes
 trip_max = 30             # and the most
 
 # How the view follows the truck.
+# Online play on the SpacetimeDB server of `server/`, which is built with this
+# file too: publish it again after a change here.
+[online]
+trucks = 20               # trucks on the server; bots drive those no player has, or whose player is away
+start_money = 500         # what a player starts with
+bot_speed = 220.0         # pixels per second a bot drives
+bot_bend = 40.0           # pixels: the radius of a bot's bends
+bot_pay = 0.5             # a bot's delivery pays this share of a player's, m_driver
+tick = 0.1                # seconds between the server's ticks
+send_every = 0.1          # seconds between the poses a client sends
+slack = 1.5               # a pose may move this many times the top speed's way since the last
+jump = 64.0               # and this many pixels more
+yard_slack = 24.0         # pixels past a yard's edge a truck still loads, for a pose already gone
+smooth = 10.0             # how fast another truck on screen eases to its pose, a share a second
+lead = 0.25               # the most seconds another truck is led on past its last pose
+ask_again = 1.0           # seconds before an unanswered ask to load is sent again
+
 [camera]
 look_ahead = 0.5          # seconds of the truck's velocity the view leads by
 follow = 4.0              # how fast the view catches up, a share of the way per second

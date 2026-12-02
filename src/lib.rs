@@ -25,6 +25,8 @@
 //!   presses.
 //! - [`goods`]: the loads the pickups make, loading, unloading and the pay.
 //! - [`traffic`]: the cars that drive round the city, in their lanes.
+//! - [`online`]: the world on a SpacetimeDB server, as a client shows it:
+//!   the other trucks, the server's loads and money, and asks to load.
 //! - [`street`]: the street screen of step 1, the reference for the look.
 
 pub mod city;
@@ -32,6 +34,7 @@ pub mod collide;
 pub mod driver;
 pub mod goods;
 pub mod look;
+pub mod online;
 pub mod palette;
 pub mod route;
 pub mod street;
@@ -45,6 +48,7 @@ use serde::{Deserialize, Serialize};
 
 use city::{City, MINIMAP, MINIMAP_ROOM, SiteId, SiteKind, site_color};
 use look::{Look, Style};
+use online::{Online, OnlineTuning};
 use driver::{Driver, DriverTuning};
 use goods::{Goods, GoodsKind, Handled, LoadTuning};
 use palette::{Family, PaletteName, Palettes};
@@ -94,6 +98,7 @@ pub struct Tuning {
     pub driver: DriverTuning,
     pub loads: LoadTuning,
     pub traffic: TrafficTuning,
+    pub online: OnlineTuning,
     pub camera: CameraTuning,
     pub palettes: Palettes,
 }
@@ -149,6 +154,8 @@ pub enum Standing {
     Tree(usize),
     Car(usize),
     Truck,
+    /// Another truck of online play, by its place among the others.
+    Remote(usize),
 }
 
 /// The whole state of the game.
@@ -182,6 +189,10 @@ pub struct World {
     /// What the truck drove by in the last step, the player's input or the
     /// auto-steer's, for the brake lights.
     pub drove: Input,
+    /// The world on a server, while this one plays online; offline, none,
+    /// and left out of the state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub online: Option<Online>,
 }
 
 impl World {
@@ -207,6 +218,7 @@ impl World {
             distance: 0.0,
             bumps: 0,
             prev_input: Input::NONE,
+            online: None,
             tuning,
         };
         world.camera = world.camera_target();
@@ -356,7 +368,7 @@ impl World {
                     kind: load.kind,
                     to: load.to,
                 });
-                load.to.or_else(|| goods::nearest(&self.city, site, &goods::dropoffs(&self.city)))
+                self.next_after_pickup(site, &load)
             }
             Some(Handled::Delivered { load, at, pay }) => {
                 events.push(Event::Delivered {
@@ -365,17 +377,29 @@ impl World {
                     pay,
                     money: self.goods.money,
                 });
-                let waiting: Vec<SiteId> = (self.goods.docks.iter())
-                    .filter(|dock| dock.load.is_some())
-                    .map(|dock| dock.site)
-                    .collect();
-                goods::nearest(&self.city, at, &waiting).or_else(|| goods::nearest(&self.city, at, &goods::pickups(&self.city)))
+                self.next_after_delivery(at)
             }
         };
         if next.is_some() && next != self.target {
             self.target = next;
             events.push(Event::TargetChanged { target: next });
         }
+    }
+
+    /// Where the GPS goes after `load` is taken at `site`: its drop-off, or
+    /// the nearest that takes it.
+    pub fn next_after_pickup(&self, site: SiteId, load: &goods::Load) -> Option<SiteId> {
+        load.to.or_else(|| goods::nearest(&self.city, site, &goods::dropoffs(&self.city)))
+    }
+
+    /// Where the GPS goes after a delivery at `at`: the nearest pickup with
+    /// a load waiting, or the nearest of all.
+    pub fn next_after_delivery(&self, at: SiteId) -> Option<SiteId> {
+        let waiting: Vec<SiteId> = (self.goods.docks.iter())
+            .filter(|dock| dock.load.is_some())
+            .map(|dock| dock.site)
+            .collect();
+        goods::nearest(&self.city, at, &waiting).or_else(|| goods::nearest(&self.city, at, &goods::pickups(&self.city)))
     }
 
     /// What the title says of the yard the truck is in: what it can do there,
@@ -437,6 +461,17 @@ impl World {
                 order.push((foot, car.pos.x, Standing::Car(at)));
             }
         }
+        for (at, remote) in self.online.iter().flat_map(|online| online.others.iter()).enumerate() {
+            if seen.contains(remote.shown.pos) {
+                let body = collide::TurnedBox {
+                    middle: remote.shown.pos,
+                    half: truck::HALF,
+                    heading: remote.shown.heading,
+                };
+                let foot = (body.corners().into_iter()).map(|corner| corner.y).fold(f32::MIN, f32::max);
+                order.push((foot, remote.shown.pos.x, Standing::Remote(at)));
+            }
+        }
         order.push((truck_foot, self.truck.pos.x, Standing::Truck));
         order.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
         order.into_iter().map(|(_, _, standing)| standing).collect()
@@ -470,6 +505,7 @@ impl World {
                     let car = &self.traffic.cars[at];
                     look.car(d, car.pos, car.heading, car.family, car.id);
                 }
+                Standing::Remote(at) => self.draw_remote(d, &look, at),
                 Standing::Truck => {
                     let truck = &self.truck;
                     let stripe = self.goods.cargo.map(|load| goods::load_color(&look, &load));
@@ -480,6 +516,7 @@ impl World {
                 }
             }
         }
+        self.draw_names(d, &look);
         // The target's distance field, the solids near the truck and its box,
         // in the debug layer, for `--overlay`.
         if let Some(field) = self.target.and_then(|target| self.city.field(target)) {
@@ -557,6 +594,7 @@ impl World {
         label(d, keys_at, keys, HUD_SCALE, ink, paper, 4);
         let on_map = route.map(|(route, line)| (route.target, line.as_slice()));
         self.city.draw_minimap(d, &look, Self::minimap_frame(), self.view(), self.truck.pos, on_map);
+        self.draw_online_hud(d, &look);
     }
 }
 
@@ -689,7 +727,11 @@ impl Game for World {
         }
         self.skids.mark(&self.truck, drove.a, tuning);
         self.distance += (self.truck.pos - from).length();
-        self.handle_goods(events);
+        if self.online.is_some() {
+            self.step_online();
+        } else {
+            self.handle_goods(events);
+        }
         let follow = (self.tuning.camera.follow * DT).min(1.0);
         let target = self.camera_target();
         self.camera = self.clamp_camera(self.camera + (target - self.camera) * follow);
@@ -760,7 +802,10 @@ impl Game for World {
         {
             return Err(format!("the GPS's target, {}, is not a site of the city", target.label()));
         }
-        self.goods.check(&self.city)?;
+        match &self.online {
+            None => self.goods.check(&self.city)?,
+            Some(online) => self.check_online(online)?,
+        }
         self.traffic.check(&self.city, &truck.body())?;
         if self.skids.marks.len() > MAX_SKIDS {
             return Err(format!("{} skid marks, past the most, {MAX_SKIDS}", self.skids.marks.len()));

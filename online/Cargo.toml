@@ -1,0 +1,34 @@
+[package]
+name = "online"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Online play on the SpacetimeDB server of `server/`: the client that joins it,
+# `cargo online`, and a check of two headless clients, `cargo online-check`.
+# It is the only crate of the game that names the SpacetimeDB SDK; the game
+# itself knows only the plain data of `friendshipping::online`. It runs on the
+# desktop: a browser client needs the engine's window to take data from
+# outside the game, which it cannot yet (see docs/design.md).
+[lib]
+doctest = false
+test = false
+
+[[bin]]
+name = "online"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "online-check"
+path = "src/check.rs"
+test = false
+
+[dependencies]
+friendshipping.workspace = true
+engine.workspace = true
+play.workspace = true
+spacetimedb-sdk.workspace = true
+
+[lints]
+workspace = true
