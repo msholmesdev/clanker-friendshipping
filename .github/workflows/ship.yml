@@ -1,6 +1,8 @@
 # Builds the game for Windows, Linux and the browser, and on a tag v* attaches
 # the three zips to a GitHub release (A99 of the engine), with release.json, the
-# tag and each zip's SHA-256, which a launcher reads (A102). Run it by hand from
+# tag and each zip's SHA-256, which a launcher reads (A102), and NOTES.md, the
+# game's release notes, which the launcher and the games page show (A139). The
+# release's own text on GitHub is that tag's notes. Run it by hand from
 # the Actions tab to get the zips as artifacts without a release. macOS was left
 # out on 2026-11-29 to save Actions minutes; it is one matrix line to restore,
 # `{ os: macos-latest, what: native }`.
@@ -100,9 +102,34 @@ jobs:
           } > release.json
           cat release.json
 
+      # The game's release notes (A139), from the tagged commit, which
+      # `cargo ship notes` wrote.
+      - uses: actions/checkout@v4
+        with:
+          path: game
+          sparse-checkout: NOTES.md
+          sparse-checkout-cone-mode: false
+
+      - name: NOTES.md, and this tag's notes as the release's text
+        run: |
+          if [ ! -f game/NOTES.md ]; then
+            echo "the game has no NOTES.md: copy the engine's template/NOTES.md to its root" >&2
+            exit 1
+          fi
+          cp game/NOTES.md dist/NOTES.md
+          awk -v tag="$GITHUB_REF_NAME" '
+            /^# / { on = ($2 == tag); next }
+            on { print }
+          ' game/NOTES.md > tag-notes.md
+          if ! grep -q '^- ' tag-notes.md; then
+            echo "NOTES.md has no notes of $GITHUB_REF_NAME: run cargo ship notes $GITHUB_REF_NAME before tagging" >&2
+            echo "No notes for this release." > tag-notes.md
+          fi
+          cat tag-notes.md
+
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/release.json
-          --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/release.json dist/NOTES.md
+          --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file tag-notes.md
