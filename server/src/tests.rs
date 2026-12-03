@@ -57,6 +57,48 @@ fn pose(test: &TestContext, id: u32) -> Pose {
     test.db.pose().truck().find(id).unwrap()
 }
 
+fn bot(test: &TestContext, id: u32) -> Bot {
+    test.db.bot().truck().find(id).unwrap()
+}
+
+/// The pixels truck `id` has driven that its row has not taken.
+fn driven(test: &TestContext, id: u32) -> f64 {
+    test.db.driven().truck().find(id).map_or(0.0, |row| row.pixels)
+}
+
+/// A step of the world at `seconds`.
+fn step_at(test: &TestContext, seconds: f32) {
+    call(test, "server", |ctx| {
+        step(ctx, at(seconds));
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// The server's tick at `seconds`, which stops while nobody is online.
+fn tick_at_time(test: &TestContext, seconds: f32) {
+    call(test, "server", |ctx| {
+        tick_at(ctx, at(seconds));
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn leave_as(test: &TestContext, name: &str) {
+    call(test, name, |ctx| {
+        leave(ctx, who(name));
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Every truck's pose, by id.
+fn poses(test: &TestContext) -> Vec<Vec2> {
+    let mut all: Vec<Pose> = test.db.pose().iter().collect();
+    all.sort_by_key(|pose| pose.truck);
+    all.into_iter().map(|pose| pose.pos()).collect()
+}
+
 /// Puts truck `id` at `pos`, standing, at `now`, as a pose the server took.
 fn place(test: &TestContext, id: u32, pos: Vec2, now: i64) {
     call(test, "server", |ctx| {
@@ -211,7 +253,8 @@ fn a_pose_the_truck_could_reach_is_taken_and_a_jump_is_not() {
     let near = from + vec2(tuning.truck.max_speed, 0.0);
     call(&test, "ada", |ctx| drive_at(ctx, who("ada"), at(1.0), near, 0.0, vec2(100.0, 0.0))).unwrap();
     assert_eq!(pose(&test, id).pos(), near);
-    assert!(truck(&test, id).distance > 0.0);
+    assert_eq!(driven(&test, id), f64::from(tuning.truck.max_speed), "the distance waits in the small row");
+    assert_eq!(truck(&test, id).distance, 0.0, "and the truck's row is not written for it");
     // Ten cells in a tenth of a second.
     let far = near + vec2(640.0, 0.0);
     let refused = call(&test, "ada", |ctx| drive_at(ctx, who("ada"), at(1.1), far, 0.0, Vec2::ZERO)).unwrap_err();
@@ -318,36 +361,200 @@ fn bots_drive_the_loop_on_their_own() {
     // it is lost off the road.
     let per_tick = tuning.online.bot_speed * every * 1.01 + 0.5;
     let (mut moves, mut tows) = (0u32, 0u32);
-    let poses = || {
-        let mut all: Vec<Pose> = test.db.pose().iter().collect();
-        all.sort_by_key(|pose| pose.truck);
-        all.into_iter().map(|pose| pose.pos()).collect::<Vec<Vec2>>()
+    // What a tick writes besides the poses: a bot's row only when it sets
+    // off, and a truck's only at a site.
+    let (mut bot_writes, mut truck_writes) = (0u32, 0u32);
+    let mut moved_by = vec![0.0f64; tuning.online.trucks as usize];
+    let rows = || {
+        let mut bots: Vec<Bot> = test.db.bot().iter().collect();
+        bots.sort_by_key(|bot| bot.truck);
+        let mut trucks: Vec<Truck> = test.db.truck().iter().collect();
+        trucks.sort_by_key(|truck| truck.id);
+        (bots, trucks)
     };
-    let mut last = poses();
+    let mut last = poses(&test);
+    let mut last_rows = rows();
     for n in 1..=ticks {
-        call(&test, "server", |ctx| {
-            step(ctx, at(n as f32 * every));
-            Ok(())
-        })
-        .unwrap();
-        let now = poses();
-        for (before, after) in last.iter().zip(&now) {
+        step_at(&test, n as f32 * every);
+        let now = poses(&test);
+        for (k, (before, after)) in last.iter().zip(&now).enumerate() {
             assert!(city.world.contains(*after), "a bot left the city: {after:?}");
             let moved = (*after - *before).length();
             moves += u32::from(moved > 0.0);
             tows += u32::from(moved > per_tick);
+            if moved <= per_tick {
+                moved_by[k] += f64::from(moved);
+            }
         }
+        let now_rows = rows();
+        bot_writes += (last_rows.0.iter().zip(&now_rows.0)).filter(|(a, b)| a != b).count() as u32;
+        truck_writes += (last_rows.1.iter().zip(&now_rows.1)).filter(|(a, b)| a != b).count() as u32;
         last = now;
+        last_rows = now_rows;
     }
     let deliveries: u32 = test.db.truck().iter().map(|truck| truck.deliveries).sum();
     let pickups: u32 = test.db.truck().iter().map(|truck| truck.pickups).sum();
     let earned: u64 = test.db.truck().iter().map(|truck| truck.earned).sum();
-    println!("{pickups} loads, {deliveries} delivered, ${earned}, {moves} moves, {tows} tows");
+    println!("{pickups} loads, {deliveries} delivered, ${earned}, {moves} moves, {tows} tows, {bot_writes} bot rows and {truck_writes} truck rows written");
     assert!(pickups >= tuning.online.trucks, "{pickups} loads taken by {} bots in five minutes", tuning.online.trucks);
     assert!(deliveries >= tuning.online.trucks / 2, "{deliveries} delivered in five minutes");
     assert!(earned > 0);
     assert!(tows <= 2, "{tows} bots towed in five minutes");
     assert!(moves > ticks * tuning.online.trucks / 2, "the bots moved in only {moves} of their ticks");
+    // A bot's row and its truck's are written about once a leg, not a tick.
+    let legs = pickups + deliveries;
+    assert!(bot_writes <= legs * 2 + tuning.online.trucks * 2, "{bot_writes} bot rows written in {legs} legs");
+    assert!(truck_writes <= legs * 3 + tuning.online.trucks * 2, "{truck_writes} truck rows written in {legs} legs");
+    assert!(bot_writes * 20 < moves, "{bot_writes} bot rows written in {moves} moves");
+    // Each leg's length is added to its truck's distance when it ends: what
+    // the bots drove, less the legs still on their way.
+    let distance: f64 = test.db.truck().iter().map(|truck| truck.distance).sum();
+    let drove: f64 = moved_by.iter().sum();
+    assert!(distance <= drove * 1.001 + 1.0, "{distance:.0} px counted of {drove:.0} driven");
+    assert!(distance >= drove * 0.6, "{distance:.0} px counted of {drove:.0} driven");
+}
+
+/// The tick goes only while a player is online: the first to join starts
+/// it, and when the last has gone it stops itself, writing nothing.
+#[test]
+fn the_tick_stops_while_nobody_is_online_and_a_join_starts_it() {
+    let test = started();
+    let timers = || test.db.tick_timer().count();
+    assert_eq!(timers(), 0, "nobody is online at the start");
+    call(&test, "ada", |ctx| join_as(ctx, who("ada"), "ADA")).unwrap();
+    assert_eq!(timers(), 1, "Ada's join starts the tick");
+    call(&test, "bo", |ctx| join_as(ctx, who("bo"), "BO")).unwrap();
+    assert_eq!(timers(), 1, "once");
+
+    tick_at_time(&test, 1.0);
+    let counter = || test.db.counter().id().find(0).unwrap().last_tick.to_micros_since_unix_epoch();
+    assert_eq!(counter(), at(1.0), "the world steps while they play");
+    leave_as(&test, "ada");
+    tick_at_time(&test, 1.1);
+    assert_eq!(counter(), at(1.1), "Bo is still online");
+    assert_eq!(timers(), 1);
+
+    leave_as(&test, "bo");
+    let before = poses(&test);
+    tick_at_time(&test, 1.2);
+    assert_eq!(timers(), 0, "nobody is online: the tick stops");
+    assert_eq!(counter(), at(1.1), "and wrote nothing");
+    assert_eq!(poses(&test), before, "nor moved a bot");
+
+    call(&test, "ada", |ctx| join_as(ctx, who("ada"), "ADA")).unwrap();
+    assert_eq!(timers(), 1, "Ada is back: it goes again");
+}
+
+/// While the world rests, its bots stand where they were, and after it they
+/// drive on from there, as if no time had passed.
+#[test]
+fn a_bot_drives_on_from_where_it_was_after_the_world_rests() {
+    let test = started();
+    let Rules { tuning, .. } = rules();
+    let every = tuning.online.tick;
+    let mut seconds = 0.0;
+    for _ in 0..(20.0 / every) as u32 {
+        seconds += every;
+        step_at(&test, seconds);
+    }
+    let before = poses(&test);
+    // An hour with no tick, and then one.
+    seconds += 3600.0;
+    step_at(&test, seconds);
+    let most = tuning.online.bot_speed * MOST_GAP as f32 / MICROS * 1.01 + 0.5;
+    for (id, (a, b)) in before.iter().zip(&poses(&test)).enumerate() {
+        let moved = (*b - *a).length();
+        assert!(moved <= most, "truck {id} moved {moved:.0} px after the rest, past {most:.0}");
+    }
+    // And the next ticks go on as ever.
+    let before = poses(&test);
+    seconds += every;
+    step_at(&test, seconds);
+    let per_tick = tuning.online.bot_speed * every * 1.01 + 0.5;
+    let moved = before.iter().zip(&poses(&test)).filter(|(a, b)| (**b - **a).length() > 0.0).count();
+    assert!(moved > 0, "the bots drive on");
+    for (a, b) in before.iter().zip(&poses(&test)) {
+        assert!((*b - *a).length() <= per_tick, "{a:?} to {b:?}");
+    }
+}
+
+/// A bot's row from before `set_off`, with the epoch, takes the last tick as
+/// when it was `along` its way: it drives on from there with no jump.
+#[test]
+fn a_bot_row_from_before_drives_on_from_where_it_was() {
+    let test = started();
+    let Rules { tuning, .. } = rules();
+    let every = tuning.online.tick;
+    let mut seconds = 0.0;
+    for _ in 0..(5.0 / every) as u32 {
+        seconds += every;
+        step_at(&test, seconds);
+    }
+    let id = (0..tuning.online.trucks).find(|&id| bot(&test, id).path.len() >= 2 && pose(&test, id).speed() > 0.0).expect("a bot on its way");
+    // As the module before `set_off` left it: where it was at the last tick.
+    let mut old = bot(&test, id);
+    old.along = bot_along(&old, at(seconds));
+    old.set_off = Timestamp::UNIX_EPOCH;
+    test.db.bot().truck().update(old.clone());
+    let was = pose(&test, id).pos();
+    step_at(&test, seconds + every);
+    let moved = (pose(&test, id).pos() - was).length();
+    let per_tick = tuning.online.bot_speed * every;
+    assert!((moved - per_tick).abs() < 1.0, "it moved {moved:.1} px in a tick, not {per_tick:.1}");
+    assert_eq!(bot(&test, id).set_off.to_micros_since_unix_epoch(), at(seconds));
+}
+
+/// A player's pixels driven wait in their small row, and their truck's
+/// distance takes them at a site and when they go. A player who takes the
+/// wheel from a bot keeps what the bot drove of its leg.
+#[test]
+fn a_trucks_distance_is_taken_at_a_site_and_when_its_player_goes() {
+    let test = started();
+    let tuning = &rules().tuning;
+    // A bot drives truck 0 a while before Ada takes it.
+    let every = tuning.online.tick;
+    for n in 1..=(3.0 / every) as u32 {
+        step_at(&test, n as f32 * every);
+    }
+    let start = rules().city.sites[0].yard.center() - vec2(0.0, 12.0);
+    let bot_drove = (pose(&test, 0).pos() - start).length();
+    assert!(bot_drove > 0.0, "the bot drove off");
+    let id = call(&test, "ada", |ctx| join_as(ctx, who("ada"), "ADA")).unwrap();
+    assert_eq!(id, 0);
+    let counted = truck(&test, id).distance;
+    assert!(counted >= f64::from(bot_drove) - 1.0, "{counted:.0} px counted of the bot's {bot_drove:.0}");
+    assert!(bot(&test, id).path.is_empty(), "its way is done with");
+
+    // Ada drives to DF 1 in two hops and loads there.
+    let df1 = yard(SiteId::pickup(1));
+    let from = pose(&test, id).pos();
+    let hops = ((df1 - from).length() / (tuning.truck.max_speed * 0.5)).ceil().max(1.0) as u32;
+    for hop in 1..=hops {
+        let pos = from + (df1 - from) * (hop as f32 / hops as f32);
+        call(&test, "ada", |ctx| drive_at(ctx, who("ada"), at(10.0 + hop as f32), pos, 0.0, Vec2::ZERO)).unwrap();
+    }
+    let ada_drove = f64::from((df1 - from).length());
+    assert!((driven(&test, id) - ada_drove).abs() < 1.0);
+    assert_eq!(truck(&test, id).distance, counted, "not yet");
+    // Whatever the bots did in those seconds, her truck is empty and DF 1 has a load.
+    let mut empty = truck(&test, id);
+    empty.cargo = None;
+    test.db.truck().id().update(empty);
+    let mut dock = test.db.dock().pickup().find(1).unwrap();
+    if dock.load.is_none() {
+        dock.load = Some(Cargo { id: 999, b: false, from: 1, to: None, rarity: 0.0 });
+        test.db.dock().pickup().update(dock);
+    }
+    call(&test, "ada", |ctx| pick_up_at(ctx, truck_of(ctx, who("ada"))?, SiteId::pickup(1), at(100.0), false)).unwrap();
+    assert!((truck(&test, id).distance - counted - ada_drove).abs() < 1.0, "taken at the site");
+    assert_eq!(driven(&test, id), 0.0);
+
+    // A little more, and she goes.
+    let on = df1 + vec2(10.0, 0.0);
+    call(&test, "ada", |ctx| drive_at(ctx, who("ada"), at(101.0), on, 0.0, Vec2::ZERO)).unwrap();
+    leave_as(&test, "ada");
+    assert!((truck(&test, id).distance - counted - ada_drove - 10.0).abs() < 1.0, "taken when she goes");
+    assert_eq!(driven(&test, id), 0.0);
 }
 
 #[test]

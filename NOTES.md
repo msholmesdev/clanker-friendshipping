@@ -11,6 +11,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The online world rests while nobody is on the server: the bots, and the money they earn for players who are away, wait for someone to join.
 
 ## Interface
 

@@ -1,6 +1,6 @@
 # Online play
 
-FriendShipping IO's world lives on one SpacetimeDB server that is always on: every truck, the loads at the docks, each player's money and the shared bank. Players come and go; while one is away a bot drives their truck and earns for them at a lower rate. Built 2026-12-01.
+FriendShipping IO's world lives on one SpacetimeDB server that is always on: every truck, the loads at the docks, each player's money and the shared bank. Players come and go; while one is away a bot drives their truck and earns for them at a lower rate, while anyone else is online: the world rests while nobody is. Built 2026-12-01.
 
 It is not the engine's lockstep (A97's shape 2), where every client steps the same world from every player's input. That suits a match that players start and end together; this game is one world that runs for weeks. It is A97's shape 1: the state is tables on the server, and the server checks what each player says they did against the game's own rules.
 
@@ -8,7 +8,7 @@ It is not the engine's lockstep (A97's shape 2), where every client steps the sa
 
 | Part | Where | What it does |
 |---|---|---|
-| The server | `server/`, a SpacetimeDB module | Holds the tables. It checks each pose a player sends, loads and unloads trucks in yards, pays by the game's `goods::pay`, restocks the docks, and drives the bots ten times a second. It builds the game crate in, so the city, routes, yards and pay are the same code as offline. |
+| The server | `server/`, a SpacetimeDB module | Holds the tables. It checks each pose a player sends, loads and unloads trucks in yards, pays by the game's `goods::pay`, restocks the docks, and drives the bots ten times a second while a player is online. It builds the game crate in, so the city, routes, yards and pay are the same code as offline. |
 | The game | `src/online.rs` | Plain data and no network: the other trucks, the server's docks, cargo and money, and the asks to load. `World::online` is `None` offline and left out of the state, so offline states, hashes and replays are unchanged. |
 | The client | `online/`, the only crate that names the SpacetimeDB SDK | Connects, joins, reads the server's rows into the `World` each frame, and sends the truck's pose and asks. `cargo online` is a window; `cargo online-check` is two headless clients. |
 
@@ -20,6 +20,8 @@ It is not the engine's lockstep (A97's shape 2), where every client steps the sa
 
 **Bots.** `[online] trucks` trucks exist from the start, every one a bot's. A player who joins takes the first one nobody has and keeps it by their identity. A bot drives the road route along the right-hand lane at `bot_speed`, from pickup to drop-off: after a delivery it heads for one of the four nearest pickups with a load, at random. Its pay is `bot_pay` of a player's.
 
+**The world rests while nobody is online.** A database is billed for what it writes and reads (SpacetimeDB's energy), and a world that ticked for nobody wrote about 15 GB a day on Maincloud, 2026-12-03. So `tick` stops itself when it finds no player online, and the next `join` starts it again: the bots stand where they were, and drive on from there as if no time had passed. A tick writes only the poses of the bots on their way: a bot's way is written once, when it sets off, and where it is along it is worked out from when that was (`bot.set_off`). A truck's `distance` takes a bot's leg when it ends, and a player's from the small private `driven` row, at each site and when they go. Five minutes of 20 bots write about 150 bot rows and 130 truck rows, where they wrote 60,000 of each.
+
 ## Tables and reducers
 
 | Table | Public | Holds |
@@ -29,11 +31,11 @@ It is not the engine's lockstep (A97's shape 2), where every client steps the sa
 | `pose` | yes | Each truck's place, heading, velocity and time, apart from `truck` because it changes ten times a second. |
 | `dock` | yes | Each pickup's load, or when its next is ready. |
 | `bank` | yes | The shared bank. |
-| `bot`, `counter`, `tick_timer` | no | A bot's way, the server's counts and seed, the tick's timer. |
+| `bot`, `driven`, `counter`, `tick_timer` | no | A bot's way and when it set off, the pixels a player has driven that their truck's row has not taken, the server's counts and seed, the tick's timer, there only while a player is online. |
 
 `owner` and `trusted`, private, hold who published the database and the issuers it trusts.
 
-Reducers: `join(name)`, `trust(issuer, audience)`, `drive(x, y, heading, vx, vy)`, `set_vehicle(vehicle)`, `pick_up(number)`, `deliver(number)` and `contribute(amount)`. A client calls `set_vehicle` whenever its truck's row says another vehicle than it drives, as on joining and after the key 5. A truck no player has is a bot's, a semi when its id is odd. `client_disconnected` hands the truck to its bot, and `tick` runs every `[online] tick` seconds.
+Reducers: `join(name)`, `trust(issuer, audience)`, `drive(x, y, heading, vx, vy)`, `set_vehicle(vehicle)`, `pick_up(number)`, `deliver(number)` and `contribute(amount)`. A client calls `set_vehicle` whenever its truck's row says another vehicle than it drives, as on joining and after the key 5. A truck no player has is a bot's, a semi when its id is odd. `client_disconnected` hands the truck to its bot, and `tick` runs every `[online] tick` seconds while a player is online: `join` starts it, and it stops itself when nobody is.
 
 ## The hosted world
 
@@ -92,7 +94,7 @@ Any other change of a table's columns, one removed, moved or with no default, ne
 
 ## Tests
 
-- `cd server; cargo test`: the server's rules on SpacetimeDB's test datastore: who is admitted and who may trust an issuer, hub names in capitals, joining, a full server, a player's vehicle and the bots', poses refused, loading and paying in yards, restocking, the bank, the bot's share of pay, and five minutes of bots running the loop.
+- `cd server; cargo test`: the server's rules on SpacetimeDB's test datastore: who is admitted and who may trust an issuer, hub names in capitals, joining, a full server, a player's vehicle and the bots', poses refused, loading and paying in yards, restocking, the bank, the bot's share of pay, five minutes of bots running the loop and the rows they write, the tick stopping while nobody is online and starting at a join, the bots driving on from where they were after it, a bot row of the module before `set_off`, and a truck's distance.
 - `cargo test --test online`: the game's side with no server.
 - `cargo online-check`: the two together through a real server.
 

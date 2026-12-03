@@ -9,6 +9,13 @@
 //! - A truck's `pose` is where it is. A player's client drives its truck
 //!   itself and sends its pose through `drive`, which refuses one farther from
 //!   the last than the truck could have gone. The `tick` moves the bots.
+//! - The world rests while nobody is online: the `tick` stops itself when it
+//!   finds no player online, and a player's `join` starts it again, with each
+//!   bot where it was. A database is billed for what it writes, so a tick
+//!   writes only the poses of the bots on their way: a bot's way is written
+//!   once, when it sets off, and where it is along it is worked out from when
+//!   that was. A truck's `distance` is added to at the end of each leg of a
+//!   bot's, and a player's from `driven`, at each site and when they go.
 //! - A `dock` at each pickup holds the load waiting there. `pick_up` and
 //!   `deliver` load and unload a truck that stands slow in the yard, and pay
 //!   by the game's `goods::pay`; a load taken restocks after `restock`.
@@ -245,8 +252,9 @@ pub struct Point {
     pub y: f32,
 }
 
-/// A bot's way to its target, and how far along it it is. Private: the
-/// clients see only its truck's pose.
+/// A bot's way to its target, and when it set off along it. Private: the
+/// clients see only its truck's pose. It is written when the bot sets off,
+/// not as it drives: where it is now is [`bot_along`].
 #[table(accessor = bot)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bot {
@@ -254,9 +262,26 @@ pub struct Bot {
     pub truck: u32,
     pub target: Option<Site>,
     pub path: Vec<Point>,
+    /// Pixels along `path` it was at `set_off`.
     pub along: f32,
-    /// Seconds it has waited at a pickup with no load.
+    /// No longer used: a bot's wait at a pickup is the time since it got
+    /// there. Kept so that the table migrates by itself.
     pub waited: f32,
+    /// When it was `along` its way. A row from before has the epoch, and
+    /// takes the time of the last tick at its first.
+    #[default(Timestamp::UNIX_EPOCH)]
+    pub set_off: Timestamp,
+}
+
+/// Pixels a player's truck has driven that its `truck` row has not taken
+/// yet: a pose sent ten times a second writes this small row, and the truck's
+/// `distance` takes it at each site and when the player goes. Private.
+#[table(accessor = driven)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Driven {
+    #[primary_key]
+    pub truck: u32,
+    pub pixels: f64,
 }
 
 /// What the server counts, one row: the loads made, the draws of its random
@@ -307,11 +332,7 @@ pub fn init(ctx: &ReducerContext) {
     record_owner(ctx);
     let now = ctx.timestamp.to_micros_since_unix_epoch();
     start(ctx, now);
-    let every = TimeDuration::from_micros((rules().tuning.online.tick * MICROS) as i64);
-    ctx.db.tick_timer().insert(TickTimer {
-        scheduled_id: 0,
-        scheduled_at: every.into(),
-    });
+    // Nobody is online yet: the first `join` starts the tick.
 }
 
 /// Seats the caller in their truck, under `name`: the one they had, or one
@@ -388,14 +409,15 @@ pub fn contribute(ctx: &ReducerContext, amount: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// The tick: restocks the docks and moves the bots.
+/// The tick: restocks the docks and moves the bots, or stops while nobody is
+/// online.
 #[reducer]
 pub fn tick(ctx: &ReducerContext, _timer: TickTimer) -> Result<(), String> {
     if ctx.sender() != ctx.database_identity() {
         return Err("only the server ticks".to_string());
     }
     let now = ctx.timestamp.to_micros_since_unix_epoch();
-    step(ctx, now);
+    tick_at(ctx, now);
     Ok(())
 }
 
@@ -447,8 +469,46 @@ pub fn start(ctx: &ReducerContext, now: i64) {
             path: Vec::new(),
             along: 0.0,
             waited: 0.0,
+            set_off: Timestamp::from_micros_since_unix_epoch(now),
         });
     }
+}
+
+/// Whether any player is online.
+pub fn anyone_online(ctx: &ReducerContext) -> bool {
+    ctx.db.player().iter().any(|player| player.online)
+}
+
+/// Whether the tick is going.
+pub fn ticking(ctx: &ReducerContext) -> bool {
+    ctx.db.tick_timer().count() > 0
+}
+
+/// Starts the tick, every `[online] tick` seconds, unless it is going.
+pub fn start_ticking(ctx: &ReducerContext) {
+    if ticking(ctx) {
+        return;
+    }
+    let every = TimeDuration::from_micros((rules().tuning.online.tick * MICROS) as i64);
+    ctx.db.tick_timer().insert(TickTimer {
+        scheduled_id: 0,
+        scheduled_at: every.into(),
+    });
+}
+
+/// [`tick`] at `now`: a step of the world while a player is online, and
+/// else the tick stops, until a player joins. The world as it was, with the
+/// counter's last tick, is where the next step goes on from.
+pub fn tick_at(ctx: &ReducerContext, now: i64) {
+    if anyone_online(ctx) {
+        step(ctx, now);
+        return;
+    }
+    let timers: Vec<u64> = ctx.db.tick_timer().iter().map(|timer| timer.scheduled_id).collect();
+    for id in timers {
+        ctx.db.tick_timer().scheduled_id().delete(id);
+    }
+    log::info!("nobody is online: the tick stops");
 }
 
 /// [`init`]: the sender is the owner.
@@ -561,8 +621,22 @@ pub fn join_as(ctx: &ReducerContext, who: Identity, name: &str) -> Result<u32, S
     };
     let mut truck = ctx.db.truck().id().find(id).ok_or("the truck went")?;
     truck.name = name;
+    if truck.bot {
+        // The player takes the wheel where the bot's last pose left it: the
+        // bot's leg so far is driven, and its way is done with.
+        if let Some(mut bot) = ctx.db.bot().truck().find(id) {
+            if let Some(pose) = ctx.db.pose().truck().find(id) {
+                truck.distance += f64::from(leg_driven(&bot, pose.at.to_micros_since_unix_epoch()));
+            }
+            bot.target = None;
+            bot.path.clear();
+            bot.along = 0.0;
+            ctx.db.bot().truck().update(bot);
+        }
+    }
     truck.bot = false;
     ctx.db.truck().id().update(truck);
+    start_ticking(ctx);
     Ok(id)
 }
 
@@ -585,13 +659,28 @@ pub fn leave(ctx: &ReducerContext, who: Identity) {
     ctx.db.player().identity().update(player);
     if let Some(mut truck) = ctx.db.truck().id().find(id) {
         truck.bot = true;
+        truck.distance += take_driven(ctx, id);
         ctx.db.truck().id().update(truck);
     }
-    if let Some(mut bot) = ctx.db.bot().truck().find(id) {
+    if let Some(mut bot) = ctx.db.bot().truck().find(id)
+        && !bot.path.is_empty()
+    {
         bot.target = None;
         bot.path.clear();
         bot.along = 0.0;
         ctx.db.bot().truck().update(bot);
+    }
+}
+
+/// The pixels truck `id` has driven that its row has not taken, which are
+/// taken now.
+pub fn take_driven(ctx: &ReducerContext, id: u32) -> f64 {
+    match ctx.db.driven().truck().find(id) {
+        Some(driven) => {
+            ctx.db.driven().truck().delete(id);
+            driven.pixels
+        }
+        None => 0.0,
     }
 }
 
@@ -609,7 +698,7 @@ pub fn truck_of(ctx: &ReducerContext, who: Identity) -> Result<Truck, String> {
 /// last pose; else the pose stays as it was.
 pub fn drive_at(ctx: &ReducerContext, who: Identity, now: i64, pos: Vec2, heading: f32, velocity: Vec2) -> Result<(), String> {
     let Rules { city, tuning } = rules();
-    let mut truck = truck_of(ctx, who)?;
+    let truck = truck_of(ctx, who)?;
     let finite = [pos.x, pos.y, heading, velocity.x, velocity.y].iter().all(|n| n.is_finite());
     if !finite || !city.world.contains(pos) {
         return Err(format!("a pose outside the city: {pos:?}"));
@@ -624,8 +713,21 @@ pub fn drive_at(ctx: &ReducerContext, who: Identity, now: i64, pos: Vec2, headin
     if moved > most {
         return Err(format!("the truck moved {moved:.0} pixels in {seconds:.2} s, past {most:.0}"));
     }
-    truck.distance += f64::from(moved);
-    ctx.db.truck().id().update(truck.clone());
+    // Into the small `driven` row, not the truck's, which is written far less.
+    let driven = Driven {
+        truck: truck.id,
+        pixels: f64::from(moved),
+    };
+    match ctx.db.driven().truck().find(truck.id) {
+        _ if moved == 0.0 => {}
+        Some(mut had) => {
+            had.pixels += driven.pixels;
+            ctx.db.driven().truck().update(had);
+        }
+        None => {
+            ctx.db.driven().insert(driven);
+        }
+    }
     set_pose(ctx, truck.id, pos, heading, velocity, now);
     Ok(())
 }
@@ -684,6 +786,7 @@ pub fn pick_up_at(ctx: &ReducerContext, mut truck: Truck, site: SiteId, now: i64
     ctx.db.dock().pickup().update(dock);
     truck.cargo = Some(load);
     truck.pickups += 1;
+    truck.distance += take_driven(ctx, truck.id);
     ctx.db.truck().id().update(truck);
     Ok(())
 }
@@ -705,6 +808,7 @@ pub fn deliver_at(ctx: &ReducerContext, mut truck: Truck, site: SiteId, bot: boo
     truck.deliveries += 1;
     truck.last_paid = Some(Site::of(site));
     truck.last_pay = pay;
+    truck.distance += take_driven(ctx, truck.id);
     ctx.db.truck().id().update(truck);
     Ok(pay)
 }
@@ -741,13 +845,30 @@ pub fn make_load(ctx: &ReducerContext, site: SiteId) -> Cargo {
     }
 }
 
+/// The most of a gap between ticks the bots drive on through, in
+/// microseconds: past it, as when the tick stopped while nobody was online,
+/// the time lost is as if it had not passed.
+const MOST_GAP: i64 = 500_000;
+
 /// A tick at `now`: the docks whose time has come get a load, and each bot
 /// drives on.
 pub fn step(ctx: &ReducerContext, now: i64) {
     let mut counter = ctx.db.counter().id().find(0).expect("the counter is made at init");
-    let seconds = ((now - counter.last_tick.to_micros_since_unix_epoch()) as f32 / MICROS).clamp(0.0, 0.5);
+    let last = counter.last_tick.to_micros_since_unix_epoch();
     counter.last_tick = Timestamp::from_micros_since_unix_epoch(now);
     ctx.db.counter().id().update(counter);
+    let lost = (now - last - MOST_GAP).max(0);
+    let bots: Vec<Bot> = ctx.db.bot().iter().collect();
+    for mut bot in bots {
+        if bot.set_off == Timestamp::UNIX_EPOCH {
+            // A row from before `set_off`: it was `along` at the last tick.
+            bot.set_off = Timestamp::from_micros_since_unix_epoch(last);
+            ctx.db.bot().truck().update(bot);
+        } else if lost > 0 && !bot.path.is_empty() {
+            bot.set_off = Timestamp::from_micros_since_unix_epoch(bot.set_off.to_micros_since_unix_epoch() + lost);
+            ctx.db.bot().truck().update(bot);
+        }
+    }
     let docks: Vec<Dock> = ctx.db.dock().iter().collect();
     for mut dock in docks {
         if dock.load.is_none() && dock.ready_at.to_micros_since_unix_epoch() <= now {
@@ -757,32 +878,57 @@ pub fn step(ctx: &ReducerContext, now: i64) {
     }
     let bots: Vec<u32> = ctx.db.truck().iter().filter(|truck| truck.bot).map(|truck| truck.id).collect();
     for id in bots {
-        drive_bot(ctx, id, seconds, now);
+        drive_bot(ctx, id, now);
     }
 }
 
-/// A bot's drive of `seconds`: along its way, and at its end, the load or the
-/// delivery, and the way to the next site.
-pub fn drive_bot(ctx: &ReducerContext, id: u32, seconds: f32, now: i64) {
+/// A bot's way as points.
+fn bot_path(bot: &Bot) -> Vec<Vec2> {
+    bot.path.iter().map(|point| vec2(point.x, point.y)).collect()
+}
+
+/// The pixels a bot is along its way at `at`, in microseconds, as it drives
+/// on at `bot_speed` from `set_off`: past the way's end once it is there.
+pub fn bot_along(bot: &Bot, at: i64) -> f32 {
+    let seconds = (at - bot.set_off.to_micros_since_unix_epoch()) as f32 / MICROS;
+    bot.along + rules().tuning.online.bot_speed * seconds
+}
+
+/// When a bot gets to the end of its way, in microseconds.
+fn bot_arrives(bot: &Bot, length: f32) -> i64 {
+    let speed = rules().tuning.online.bot_speed.max(f32::EPSILON);
+    bot.set_off.to_micros_since_unix_epoch() + ((length - bot.along).max(0.0) / speed * MICROS) as i64
+}
+
+/// The pixels a bot has driven of its way by `at`, since it set off.
+pub fn leg_driven(bot: &Bot, at: i64) -> f32 {
+    let path = bot_path(bot);
+    if path.len() < 2 {
+        return 0.0;
+    }
+    let length = traffic::length(&path);
+    bot_along(bot, at).clamp(bot.along, length.max(bot.along)) - bot.along
+}
+
+/// A bot's drive to `now`: along its way, which writes only its pose, and
+/// at its end, the load or the delivery, and the way to the next site.
+pub fn drive_bot(ctx: &ReducerContext, id: u32, now: i64) {
     let Rules { city, tuning } = rules();
     let (Some(mut bot), Some(pose)) = (ctx.db.bot().truck().find(id), ctx.db.pose().truck().find(id)) else {
         return;
     };
-    let path: Vec<Vec2> = bot.path.iter().map(|point| vec2(point.x, point.y)).collect();
+    let path = bot_path(&bot);
     let length = traffic::length(&path);
-    if path.len() >= 2 && bot.along < length {
-        bot.along = (bot.along + tuning.online.bot_speed * seconds).min(length);
-        let pos = traffic::point_along(&path, bot.along);
-        let ahead = traffic::point_along(&path, bot.along + 8.0);
+    let arrives = bot_arrives(&bot, length);
+    // On its way until a pose at or past its end is written.
+    if path.len() >= 2 && pose.at.to_micros_since_unix_epoch() < arrives {
+        let along = bot_along(&bot, now).min(length);
+        let pos = traffic::point_along(&path, along);
+        let ahead = traffic::point_along(&path, along + 8.0);
         let way = ahead - pos;
         let heading = if way.length() > 0.01 { way.angle() } else { pose.heading };
-        let velocity = if bot.along < length { Vec2::from_angle(heading) * tuning.online.bot_speed } else { Vec2::ZERO };
-        if let Some(mut truck) = ctx.db.truck().id().find(id) {
-            truck.distance += f64::from((pos - pose.pos()).length());
-            ctx.db.truck().id().update(truck);
-        }
+        let velocity = if along < length { Vec2::from_angle(heading) * tuning.online.bot_speed } else { Vec2::ZERO };
         set_pose(ctx, id, pos, heading, velocity, now);
-        ctx.db.bot().truck().update(bot);
         return;
     }
     // At the end of its way, or with none: do the job of the site it is at,
@@ -795,24 +941,33 @@ pub fn drive_bot(ctx: &ReducerContext, id: u32, seconds: f32, now: i64) {
             _ => true,
         };
         if !done && target.kind == SiteKind::Pickup {
-            // No load yet: wait for it, a while.
-            bot.waited += seconds;
-            if bot.waited < tuning.loads.restock * 0.5 {
-                ctx.db.bot().truck().update(bot);
+            // No load yet: wait for it, a while, from when it got there.
+            let waited = (now - arrives) as f32 / MICROS;
+            if waited < tuning.loads.restock * 0.5 {
                 return;
             }
         }
     }
     let mut truck = ctx.db.truck().id().find(id).unwrap_or(truck);
+    let mut changed = false;
+    let driven = leg_driven(&bot, arrives);
+    if driven > 0.0 {
+        truck.distance += f64::from(driven);
+        changed = true;
+    }
     if truck.owner.is_none() && truck.vehicle != bot_vehicle(id) {
         // A truck of a world made before vehicles takes its bot's.
         truck.vehicle = bot_vehicle(id);
+        changed = true;
+    }
+    if changed {
         ctx.db.truck().id().update(truck.clone());
     }
     let next = next_site(ctx, &truck, pose.pos(), pose.heading);
     bot.target = Some(Site::of(next));
     bot.waited = 0.0;
     bot.along = 0.0;
+    bot.set_off = Timestamp::from_micros_since_unix_epoch(now);
     let facing = Vec2::from_angle(pose.heading);
     match city.route(pose.pos(), facing, next) {
         Some(route) => {

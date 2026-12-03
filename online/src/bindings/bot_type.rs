@@ -15,6 +15,7 @@ pub struct Bot {
     pub path: Vec<Point>,
     pub along: f32,
     pub waited: f32,
+    pub set_off: __sdk::Timestamp,
 }
 
 impl __sdk::InModule for Bot {
@@ -30,6 +31,7 @@ pub struct BotCols {
     pub path: __sdk::__query_builder::Col<Bot, Vec<Point>>,
     pub along: __sdk::__query_builder::Col<Bot, f32>,
     pub waited: __sdk::__query_builder::Col<Bot, f32>,
+    pub set_off: __sdk::__query_builder::Col<Bot, __sdk::Timestamp>,
 }
 
 impl __sdk::__query_builder::HasCols for Bot {
@@ -41,6 +43,7 @@ impl __sdk::__query_builder::HasCols for Bot {
             path: __sdk::__query_builder::Col::new(table_name, "path"),
             along: __sdk::__query_builder::Col::new(table_name, "along"),
             waited: __sdk::__query_builder::Col::new(table_name, "waited"),
+            set_off: __sdk::__query_builder::Col::new(table_name, "set_off"),
         }
     }
 }
