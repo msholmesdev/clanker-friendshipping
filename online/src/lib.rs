@@ -42,6 +42,10 @@ use bindings::{
 pub const LOCAL: &str = "http://127.0.0.1:3000";
 pub const DATABASE: &str = "friendshipping";
 
+/// The hosted world, always on, that `cargo online --maincloud` plays on.
+pub const MAINCLOUD: &str = "https://maincloud.spacetimedb.com";
+pub const HOSTED_DATABASE: &str = "clanker-friendshipping";
+
 /// How long connecting and joining wait for the server.
 const PATIENCE: Duration = Duration::from_secs(10);
 

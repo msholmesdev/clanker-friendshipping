@@ -1,8 +1,12 @@
 //! `cargo online`: FriendShipping IO on a SpacetimeDB server, in a window.
 //!
 //! ```text
-//! cargo online [--server http://127.0.0.1:3000] [--database friendshipping] [--hub URI] [--name NAME] [--as NAME] [--scale 1]
+//! cargo online [--server http://127.0.0.1:3000] [--database friendshipping] [--maincloud] [--hub URI] [--name NAME] [--as NAME] [--scale 1]
 //! ```
+//!
+//! `--maincloud` plays on the hosted world, `clanker-friendshipping` on
+//! Maincloud, with the hub beside it there; with neither it and `--server`,
+//! the server is the one on this machine.
 //!
 //! The player signs in once with the engine's account (A125), the one of
 //! every game, the launcher and the hub, kept in `account.json` of the
@@ -30,7 +34,7 @@ use engine::assets::Assets;
 use engine::prelude::*;
 use engine::{Framebuffer, Overlay, QUARTERS, rasterize_at, scaled_size};
 use friendshipping::{Event, World};
-use online::{Client, DATABASE, HubLink, LOCAL, hub_name};
+use online::{Client, DATABASE, HOSTED_DATABASE, HubLink, LOCAL, MAINCLOUD, hub_name};
 use play::{Flow, Held, Key, SignIn, SignedIn};
 
 struct Args {
@@ -43,7 +47,7 @@ struct Args {
     scale: u32,
 }
 
-const USAGE: &str = "cargo online [--server URI] [--database NAME] [--hub URI] [--name NAME] [--as NAME] [--scale N]";
+const USAGE: &str = "cargo online [--server URI] [--database NAME] [--maincloud] [--hub URI] [--name NAME] [--as NAME] [--scale N]";
 
 fn args() -> Result<Args, String> {
     let mut args = Args {
@@ -60,6 +64,10 @@ fn args() -> Result<Args, String> {
         match flag.as_str() {
             "--server" => args.server = value()?,
             "--database" => args.database = value()?,
+            "--maincloud" => {
+                args.server = MAINCLOUD.to_string();
+                args.database = HOSTED_DATABASE.to_string();
+            }
             "--hub" => args.hub = Some(value()?),
             "--name" => args.name = Some(value()?),
             "--as" => args.test_player = Some(value()?),

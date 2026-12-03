@@ -35,6 +35,22 @@ It is not the engine's lockstep (A97's shape 2), where every client steps the sa
 
 Reducers: `join(name)`, `trust(issuer, audience)`, `drive(x, y, heading, vx, vy)`, `set_vehicle(vehicle)`, `pick_up(number)`, `deliver(number)` and `contribute(amount)`. A client calls `set_vehicle` whenever its truck's row says another vehicle than it drives, as on joining and after the key 5. A truck no player has is a bot's, a semi when its id is odd. `client_disconnected` hands the truck to its bot, and `tick` runs every `[online] tick` seconds.
 
+## The hosted world
+
+The world is on Maincloud, always on, as the database `clanker-friendshipping`, published by the owner's CLI login on 2026-12-02, so the owner is the one `init` recorded. The engine's hub, `clanker-hub`, is on the same server. A player plays it with
+
+```powershell
+cargo online --maincloud
+```
+
+which signs in with the engine's account as on this machine. Only the account's tokens are admitted there: the test issuer is on this machine and Maincloud cannot reach it, so `--as NAME` and `cargo online-check` play only on a local server. Its dashboard is `https://spacetimedb.com/clanker-friendshipping`, and `--server maincloud` in place of `--server http://127.0.0.1:3000` runs every `spacetime` command below on it, with `clanker-friendshipping` for `friendshipping`. After a change to the module or `tuning.toml`, build it and publish it there:
+
+```powershell
+spacetime publish --server maincloud --bin-path server/target/wasm32-unknown-unknown/release/friendshipping_server.wasm clanker-friendshipping
+```
+
+with `--break-clients` for an automatic migration, as below. `--delete-data` there empties the world every player shares.
+
 ## Running it on this machine
 
 1. A SpacetimeDB server, in a terminal of its own: `spacetime start`.
@@ -82,8 +98,7 @@ Any other change of a table's columns, one removed, moved or with no default, ne
 
 ## Not built yet
 
+- **The released game.** It plays alone: the shipped player and the web page step a `World` of their own, and online play is `cargo online`, for those with Rust. The browser and the shipped player both wait on the hook below.
 - **The browser.** The client is desktop only. The engine's web player steps a `World` it owns, and a game cannot hand it data from outside between steps. The engine needs a hook for that, a proposal for its owner. The SDK has a browser build, which the engine's lockstep already uses.
-- **Hosting.** Publishing to a hosted server (maincloud or a VPS) puts a public database on the owner's account, so it is the owner's to do.
-- **Hosting the sign-in.** On a hosted server the module admits the engine's client of SpacetimeAuth as it is; the hub is the engine's `clanker-hub` on its own server, which `--hub` names.
 - **Trucks bumping each other**, the neglect bonus, the currency cap, the delivery board, cosmetics and the boards. The `truck` table already counts what the boards need.
 - **Cheating.** The server checks speed and yards, not walls: a client could drive through a building. That is fine among friends.
