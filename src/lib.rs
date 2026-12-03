@@ -9,13 +9,14 @@
 //!
 //! Up is the throttle, Down the brake and then reverse, Left and Right steer,
 //! `a` is the handbrake, `b` turns the auto-steer on and off, `start` picks
-//! the GPS's target, and the digit keys 1 to 4 pick the palette.
+//! the GPS's target, the digit keys 1 to 4 pick the palette, 5 changes the
+//! vehicle, the small truck or the semi, and 6 the cab's color.
 //!
 //! - [`palette`]: the four palettes, which `tuning.toml` holds.
-//! - [`look`]: how a block, a building, a tree, a car and a truck are drawn in
-//!   each style.
-//! - [`truck`]: how a truck drives, its one step from an `Input`, and its skid
-//!   marks.
+//! - [`look`]: how a block, a building, a tree, a car, a truck and a semi are
+//!   drawn in each style.
+//! - [`truck`]: how a truck drives, its one step from an `Input`, its rig, and
+//!   its skid marks.
 //! - [`collide`]: a turned box against a solid rectangle.
 //! - [`city`]: the city from its map: blocks, buildings, parks, sites, roads
 //!   and their lines, what is solid, each site's distance field, and the
@@ -47,14 +48,14 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use city::{City, MINIMAP, MINIMAP_ROOM, SiteId, SiteKind, site_color};
-use look::{Look, Style};
+use look::{Look, SemiColors, Style};
 use online::{Online, OnlineTuning};
 use driver::{Driver, DriverTuning};
 use goods::{Goods, GoodsKind, Handled, LoadTuning};
 use palette::{Family, PaletteName, Palettes};
 use route::Route;
 use traffic::{Traffic, TrafficTuning};
-use truck::{MAX_SKIDS, Skids, Truck, TruckTuning};
+use truck::{MAX_SKIDS, Rig, Skids, Truck, TruckTuning, Vehicle};
 
 /// The canvas, the size of the window, as flat vector art wants (A105).
 pub const CANVAS_SIZE: (u32, u32) = (1280, 720);
@@ -70,8 +71,7 @@ pub const HUD_MARGIN: f32 = 20.0;
 pub const HUD_SCALE: u32 = 2;
 pub const SPEED_SCALE: u32 = 4;
 
-/// The player's truck: its cab's family, and its id in the draw list.
-pub const PLAYER_CAB: Family = Family::Terracotta;
+/// The player's truck's id in the draw list.
 pub const PLAYER: u32 = 0;
 
 /// How far past a truck's box a step looks for solids: more than a step's
@@ -85,16 +85,23 @@ const NEAR: f32 = city::CELL;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tuning {
-    /// The style and the palette the game starts with.
+    /// The style, the palette, the vehicle and its cab the game starts with.
     pub style: Style,
     pub palette: PaletteName,
+    pub vehicle: Vehicle,
+    pub cab: Family,
     /// The goods and route colors, the same in every palette.
     pub goods: [Color; 6],
     /// The lights at the back of a truck that brakes.
     pub brake_light: Color,
     /// Skid marks on the ground.
     pub skid: Color,
+    /// How each rig drives: the small truck, the semi, and the semi's tractor
+    /// alone.
     pub truck: TruckTuning,
+    pub semi: TruckTuning,
+    pub bobtail: TruckTuning,
+    pub semi_colors: SemiColors,
     pub driver: DriverTuning,
     pub loads: LoadTuning,
     pub traffic: TrafficTuning,
@@ -112,6 +119,22 @@ pub struct CameraTuning {
     pub look_ahead: f32,
     /// How fast the view catches up, as a share of the way per second.
     pub follow: f32,
+}
+
+impl Tuning {
+    /// How `rig` drives.
+    pub fn driving(&self, rig: Rig) -> &TruckTuning {
+        match rig {
+            Rig::Truck => &self.truck,
+            Rig::Semi => &self.semi,
+            Rig::Bobtail => &self.bobtail,
+        }
+    }
+
+    /// The top speed of the fastest rig, which the server holds every pose to.
+    pub fn top_speed(&self) -> f32 {
+        [Rig::Truck, Rig::Semi, Rig::Bobtail].map(|rig| self.driving(rig).max_speed).into_iter().fold(0.0, f32::max)
+    }
 }
 
 impl Default for Tuning {
@@ -135,6 +158,10 @@ pub enum Event {
     /// second.
     Bumped { speed: f32 },
     PaletteChanged { palette: PaletteName },
+    /// The player drives this vehicle now.
+    VehicleChanged { vehicle: Vehicle },
+    /// The player's cab is in this family's color now.
+    CabChanged { cab: Family },
     /// The GPS shows the way to this site now, or to none.
     TargetChanged { target: Option<SiteId> },
     /// The auto-steer took the wheel, or gave it back.
@@ -169,6 +196,8 @@ pub struct World {
     pub style: Style,
     pub palette: PaletteName,
     pub truck: Truck,
+    /// The color of the player's cab.
+    pub cab: Family,
     pub skids: Skids,
     /// The loads at the pickups and on the truck, and the money.
     pub goods: Goods,
@@ -211,7 +240,8 @@ impl World {
             rng,
             style: tuning.style,
             palette: tuning.palette,
-            truck: Truck::parked(city.start, 0.0),
+            truck: Truck::parked_as(Rig::of(tuning.vehicle, false), city.start, 0.0),
+            cab: tuning.cab,
             city,
             skids: Skids::default(),
             camera: Vec2::ZERO,
@@ -233,6 +263,7 @@ impl World {
             style: self.style,
             palette: self.tuning.palettes.get(self.palette),
             goods: &self.tuning.goods,
+            semi: &self.tuning.semi_colors,
         }
     }
 
@@ -301,19 +332,20 @@ impl World {
     /// stop from its cruise, and a cell more.
     fn look_ahead(&self) -> f32 {
         let tuning = &self.tuning;
-        tuning.driver.cruise.powi(2) / (2.0 * tuning.truck.brake * tuning.driver.braking) + city::CELL
+        let brake = tuning.driving(self.truck.rig).brake;
+        tuning.driver.cruise.powi(2) / (2.0 * brake * tuning.driver.braking) + city::CELL
     }
 
-    /// How far ahead of the truck's nose `line` is clear of cars.
     /// How far ahead of the truck's nose `line`, and the way straight ahead of
     /// it, are clear of cars, and the car there: straight ahead for as far as
     /// it takes to stop, for when it turns round off the line.
     pub fn clear_ahead(&self, line: &[Vec2]) -> (f32, Option<u32>) {
         let truck = &self.truck;
-        let (front, width) = (truck::HALF.x, truck::HALF.y + 2.0);
+        let (front, width) = (truck.half().x, truck.half().y + 2.0);
         let on_line = self.traffic.clear_along(line, truck.pos, front, width, self.look_ahead());
         let speed = truck.along().max(0.0);
-        let stop = speed * speed / (2.0 * self.tuning.truck.brake * self.tuning.driver.braking) + self.tuning.driver.follow_gap + 16.0;
+        let brake = self.tuning.driving(truck.rig).brake;
+        let stop = speed * speed / (2.0 * brake * self.tuning.driver.braking) + self.tuning.driver.follow_gap + 16.0;
         let ray = [truck.pos, truck.pos + truck.forward() * (front + stop)];
         let straight = self.traffic.clear_along(&ray, truck.pos, front, width, stop);
         if straight.0 < on_line.0 { straight } else { on_line }
@@ -327,12 +359,12 @@ impl World {
         let mut way = match line {
             Some(line) => {
                 let done = traffic::along_path(line, truck.pos);
-                traffic::points_along(line, done + truck::HALF.x, self.look_ahead())
+                traffic::points_along(line, done + truck.half().x, self.look_ahead())
             }
             None => Vec::new(),
         };
         if truck.speed() > 20.0 {
-            let nose = truck.pos + truck.velocity.normalized() * truck::HALF.x;
+            let nose = truck.pos + truck.velocity.normalized() * truck.half().x;
             way.extend(traffic::points_along(&[nose, nose + truck.velocity], 0.0, truck.speed()));
         }
         way
@@ -358,10 +390,14 @@ impl World {
         let Some(site) = self.in_yard().map(city::Site::id) else {
             return;
         };
+        if site.kind == SiteKind::Pickup && !self.trailer_fits() {
+            return;
+        }
         let handled = self.goods.handle(&self.city, site, self.truck.speed(), &self.tuning.loads);
         let next = match handled {
             None => return,
             Some(Handled::PickedUp(load)) => {
+                self.fit_rig();
                 events.push(Event::PickedUp {
                     site,
                     load: load.id,
@@ -371,6 +407,7 @@ impl World {
                 self.next_after_pickup(site, &load)
             }
             Some(Handled::Delivered { load, at, pay }) => {
+                self.fit_rig();
                 events.push(Event::Delivered {
                     site: at,
                     load: load.id,
@@ -384,6 +421,48 @@ impl World {
             self.target = next;
             events.push(Event::TargetChanged { target: next });
         }
+    }
+
+    /// Whether `truck` has room where it is: no solid or car in its box.
+    pub fn has_room(&self, truck: &Truck) -> bool {
+        let near = look::grow(truck.body().bounds(), NEAR);
+        !truck.inside_any_of(&self.city.solids_near(near), &self.traffic.boxes_near(near))
+    }
+
+    /// Whether a semi's trailer has room behind its tractor, for a load: a
+    /// rig other than the bobtail always has.
+    pub fn trailer_fits(&self) -> bool {
+        self.truck.rig != Rig::Bobtail || self.has_room(&self.truck.rigged(Rig::Semi))
+    }
+
+    /// Puts the truck in the rig its vehicle is with its load or without: a
+    /// semi takes a trailer on behind its tractor with a load, and leaves it
+    /// with the load.
+    pub fn fit_rig(&mut self) {
+        let rig = Rig::of(self.truck.rig.vehicle(), self.goods.cargo.is_some());
+        if rig != self.truck.rig {
+            self.truck = self.truck.rigged(rig);
+            self.skids.on = false;
+        }
+    }
+
+    /// Changes the player's vehicle, if the truck is slower than it loads at
+    /// and the new one has room where it stands, its nose where the old one's
+    /// was. Says whether it changed.
+    pub fn switch_vehicle(&mut self, vehicle: Vehicle) -> bool {
+        if vehicle == self.truck.rig.vehicle() || self.truck.speed() >= self.tuning.loads.load_speed {
+            return false;
+        }
+        let truck = self.truck.rigged(Rig::of(vehicle, self.goods.cargo.is_some()));
+        if !self.has_room(&truck) {
+            return false;
+        }
+        self.truck = Truck {
+            velocity: Vec2::ZERO,
+            ..truck
+        };
+        self.skids.on = false;
+        true
     }
 
     /// Where the GPS goes after `load` is taken at `site`: its drop-off, or
@@ -411,6 +490,7 @@ impl World {
         match (site.kind, goods.cargo) {
             (SiteKind::Pickup, Some(_)) => format!("{label} - TRUCK FULL"),
             (SiteKind::Pickup, None) => match goods.dock(site.id()) {
+                Some(dock) if dock.load.is_some() && !self.trailer_fits() => format!("{label} - NO ROOM FOR THE TRAILER"),
                 Some(dock) if dock.load.is_some() && !slow => format!("{label} - STOP TO LOAD"),
                 Some(dock) if dock.load.is_none() => {
                     let seconds = dock.restock.div_ceil(goods::steps(1.0));
@@ -465,7 +545,7 @@ impl World {
             if seen.contains(remote.shown.pos) {
                 let body = collide::TurnedBox {
                     middle: remote.shown.pos,
-                    half: truck::HALF,
+                    half: remote.rig().half(),
                     heading: remote.shown.heading,
                 };
                 let foot = (body.corners().into_iter()).map(|corner| corner.y).fold(f32::MIN, f32::max);
@@ -508,8 +588,8 @@ impl World {
                 Standing::Remote(at) => self.draw_remote(d, &look, at),
                 Standing::Truck => {
                     let truck = &self.truck;
-                    let stripe = self.goods.cargo.map(|load| goods::load_color(&look, &load));
-                    look.truck(d, truck.pos, truck.heading, PLAYER_CAB, stripe, PLAYER);
+                    let load = self.goods.cargo.map(|load| (goods::freight(&load), goods::load_color(&look, &load)));
+                    look.rig(d, truck.rig, truck.pos, truck.heading, self.cab, load, PLAYER);
                     if self.braking() {
                         self.draw_brake_lights(d);
                     }
@@ -536,9 +616,10 @@ impl World {
     fn draw_brake_lights(&self, d: &mut DrawList) {
         let truck = &self.truck;
         let (forward, side) = (truck.forward(), truck.forward().perpendicular());
-        let back = truck.pos - forward * (truck::HALF.x - 1.5);
+        let half = truck.half();
+        let back = truck.pos - forward * (half.x - 1.5);
         for out in [-1.0, 1.0] {
-            let at = back + side * (out * (truck::HALF.y - 3.0));
+            let at = back + side * (out * (half.y - 3.0));
             d.ellipse(at, 2.5, 2.5, self.tuning.brake_light)
                 .tag("brake_light", PLAYER);
         }
@@ -586,7 +667,7 @@ impl World {
         let speed = format!("{:3.0}", self.truck.speed());
         let bottom = height - HUD_MARGIN - label_height(SPEED_SCALE);
         label(d, vec2(HUD_MARGIN, bottom), &speed, SPEED_SCALE, ink, paper, 2);
-        let keys = "ARROWS DRIVE  Z HANDBRAKE  X AUTO  ENTER GPS  1-4 PALETTE";
+        let keys = "ARROWS Z HANDBRAKE X AUTO ENTER GPS 1-4 PALETTE 5 TRUCK 6 CAB";
         let keys_at = vec2(
             HUD_MARGIN * 1.5 + label_width(&speed, SPEED_SCALE),
             height - HUD_MARGIN - label_height(HUD_SCALE),
@@ -688,6 +769,15 @@ impl Game for World {
                 events.push(Event::PaletteChanged { palette });
             }
         }
+        if pressed.digit(5) && self.switch_vehicle(self.truck.rig.vehicle().other()) {
+            events.push(Event::VehicleChanged {
+                vehicle: self.truck.rig.vehicle(),
+            });
+        }
+        if pressed.digit(6) {
+            self.cab = self.cab.next();
+            events.push(Event::CabChanged { cab: self.cab });
+        }
         if pressed.start {
             self.target = self.next_target(self.target);
             events.push(Event::TargetChanged { target: self.target });
@@ -707,7 +797,7 @@ impl Game for World {
             Some(mut driver) => {
                 let (clear, car) = line.as_deref().map_or((f32::INFINITY, None), |line| self.clear_ahead(line));
                 self.traffic.truck_waits_for = car;
-                let input = driver.input(&self.truck, line.as_deref(), clear, &self.tuning.driver, &self.tuning.truck);
+                let input = driver.input(&self.truck, line.as_deref(), clear, &self.tuning.driver, self.tuning.driving(self.truck.rig));
                 self.autosteer = Some(driver);
                 input
             }
@@ -718,7 +808,7 @@ impl Game for World {
         };
         let solids = self.solids_near_truck();
         let cars = self.cars_near_truck();
-        let tuning = &self.tuning.truck;
+        let tuning = self.tuning.driving(self.truck.rig);
         let from = self.truck.pos;
         let hit = truck::drive_among(&mut self.truck, &drove, tuning, &solids, &cars);
         if let Some(speed) = hit.filter(|&speed| speed >= tuning.bump_speed) {
@@ -750,7 +840,8 @@ impl Game for World {
 
     /// A start the new tuning changes is applied at once, so an edit to `style`
     /// in `tuning.toml` shows; one it leaves alone keeps what the keys chose, so
-    /// an edit to a color does not change the palette on screen.
+    /// an edit to a color does not change the palette on screen. A new vehicle
+    /// waits, as the key's does, for the truck to be slow and have room.
     fn set_tuning(&mut self, tuning: Tuning) {
         if tuning.style != self.tuning.style {
             self.style = tuning.style;
@@ -758,7 +849,14 @@ impl Game for World {
         if tuning.palette != self.tuning.palette {
             self.palette = tuning.palette;
         }
+        if tuning.cab != self.tuning.cab {
+            self.cab = tuning.cab;
+        }
+        let vehicle = (tuning.vehicle != self.tuning.vehicle).then_some(tuning.vehicle);
         self.tuning = tuning;
+        if let Some(vehicle) = vehicle {
+            self.switch_vehicle(vehicle);
+        }
     }
 
     fn check_invariants(&self) -> Result<(), String> {
@@ -782,12 +880,16 @@ impl Game for World {
                 truck.pos.x, truck.pos.y, truck.heading
             ));
         }
-        let most = self.tuning.truck.max_speed;
+        let most = self.tuning.driving(truck.rig).max_speed;
         if truck.speed() > most * 1.001 {
             return Err(format!(
                 "the truck goes {} pixels a second, past the most, {most}",
                 truck.speed()
             ));
+        }
+        let rig = Rig::of(truck.rig.vehicle(), self.goods.cargo.is_some());
+        if truck.rig != rig {
+            return Err(format!("the truck is a {:?} where its load makes it a {rig:?}", truck.rig));
         }
         let reach = self.camera_reach();
         let camera = self.camera;
@@ -817,8 +919,9 @@ impl Game for World {
     /// target's, the first load taken and the first delivered.
     fn goals(&self, goals: &mut Goals) {
         let truck = &self.truck;
-        goals.reach("top_speed", truck.speed() > self.tuning.truck.max_speed * 0.95);
-        goals.reach("slide", truck.slide() > self.tuning.truck.skid_speed);
+        let tuning = self.tuning.driving(truck.rig);
+        goals.reach("top_speed", truck.speed() > tuning.max_speed * 0.95);
+        goals.reach("slide", truck.slide() > tuning.skid_speed);
         goals.reach("bump", self.bumps > 0);
         let yard = self.in_yard().map(|site| site.kind);
         goals.reach("pickup_yard", yard == Some(SiteKind::Pickup));

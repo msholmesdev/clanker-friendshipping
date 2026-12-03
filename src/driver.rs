@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::city::CELL;
 use crate::traffic::{along_path, length, point_along};
-use crate::truck::{STILL, Truck, TruckTuning};
+use crate::truck::{HALF, STILL, Truck, TruckTuning};
 
 /// How the auto-steer drives, the `[driver]` table of `tuning.toml`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -35,8 +35,9 @@ pub struct DriverTuning {
     /// and seconds of its speed more.
     pub look_ahead: f32,
     pub look_ahead_time: f32,
-    /// How far off the way it may face, as the sine of the angle, before it
-    /// steers.
+    /// How far off the way the small truck may face, as the sine of the
+    /// angle, before it steers; a longer rig, less, so that its nose is as
+    /// near the way.
     pub slack: f32,
     /// Slower than this many pixels a second for `stuck_time` seconds while it
     /// means to move, it counts as stuck.
@@ -107,9 +108,12 @@ impl Driver {
         let way = (aim - truck.pos).normalized();
         let forward = truck.forward();
         let (sin, cos) = (forward.x * way.y - forward.y * way.x, forward.dot(way));
-        let toward = if sin > tuning.slack {
+        // The slack is the small truck's: a longer rig keeps its nose as near
+        // the way, so a semi in a lane by a wall does not rub along it.
+        let slack = tuning.slack * (HALF.x / truck.half().x).min(1.0);
+        let toward = if sin > slack {
             1
-        } else if sin < -tuning.slack {
+        } else if sin < -slack {
             -1
         } else {
             0

@@ -4,6 +4,8 @@
 # What the game starts with. In the window: the keys 1 to 4 pick the palette.
 style = "top_down"        # "top_down", the owner's choice, or "flat"
 palette = "desert_noon"   # "desert_noon", "slate_tide", "twilight" or "rose_dawn"
+vehicle = "truck"         # "truck", 60 x 22, or "semi", 112 x 28 with a trailer; the key 5 changes it
+cab = "terracotta"        # the player's cab: "terracotta", "sand", "teal" or "lilac"; the key 6 changes it
 
 # Goods and route colors, the same in every palette: coral, ochre, teal,
 # cornflower, plum, rose.
@@ -34,6 +36,58 @@ scrape = 3.0              # speed along a wall lost per second while scraping it
 bump_speed = 50.0         # speed into a wall that counts as a bump
 skid_speed = 45.0         # sideways speed at which the tires leave marks
 
+# How the semi drives with a trailer on: 112 pixels long, so slower to
+# start and to turn, and it turns about a point between its axles.
+[semi]
+accel = 95.0
+brake = 360.0
+reverse_accel = 100.0
+max_speed = 420.0
+max_reverse = 90.0
+turn_rate = 2.0
+turn_speed = 120.0
+pivot = 12.0
+grip = 6.0
+drag = 0.25
+roll = 24.0
+handbrake_grip = 1.5
+handbrake = 110.0
+bounce = 0.15
+scrape = 3.0
+bump_speed = 50.0
+skid_speed = 45.0
+
+# How the semi's tractor drives alone, the bobtail, on its way to a pickup:
+# 43 pixels long, quick and tight.
+[bobtail]
+accel = 120.0
+brake = 440.0
+reverse_accel = 150.0
+max_speed = 480.0
+max_reverse = 120.0
+turn_rate = 2.1
+turn_speed = 110.0
+pivot = 14.0
+grip = 5.0
+drag = 0.25
+roll = 24.0
+handbrake_grip = 1.2
+handbrake = 120.0
+bounce = 0.25
+scrape = 3.0
+bump_speed = 50.0
+skid_speed = 45.0
+
+# A semi's colors that are the same in every palette, from the owner's sprite
+# sheet. The translucent ones are "#rrggbbaa".
+[semi_colors]
+tire = "#2a2833"
+tail_light = "#d9574b"
+marker = "#d9a441"        # the marker lights over the windshield
+seam = "#14121e24"        # the ribs of a box or a container, the fold of a tarp
+corner = "#14121e4d"      # a container's corner castings
+tie = "#ffffff8c"         # the ties over a tarp
+
 # How the auto-steer drives the truck along the GPS's route, by the same
 # buttons a player presses. X turns it on and off; any driving key, off.
 [driver]
@@ -42,7 +96,7 @@ corner = 90.0             # pixels per second through a turn
 braking = 0.5             # the share of the truck's brake it plans to slow with
 look_ahead = 64.0         # pixels ahead on the route it steers toward, standing still
 look_ahead_time = 0.3     # and seconds of its speed more
-slack = 0.04              # how far off the way it may face, as a sine, before it steers
+slack = 0.04              # how far off the way the small truck may face, as a sine, before it steers; a longer rig, less
 stuck_speed = 20.0        # slower than this while it means to move...
 stuck_time = 0.5          # ...for this many seconds, it is stuck and backs up
 back_up = 1.5             # the most seconds it backs up for at a time
@@ -121,6 +175,8 @@ water = "#9dc3c0"
 pickup = "#e0795d"
 dropoff = "#3e8088"
 trailer = "#f7f0e6"
+trailer_shade = "#e4d9cb"
+trailer_deep = "#cbbfaf"
 window = "#f5e6d0"
 ink = "#3b3848"
 ink_text = "#f7f0e6"
@@ -145,6 +201,8 @@ water = "#8cb7bd"
 pickup = "#da8160"
 dropoff = "#2e6f79"
 trailer = "#f4f6f4"
+trailer_shade = "#dde3e1"
+trailer_deep = "#c2cbc8"
 window = "#eaf0ee"
 ink = "#2c3843"
 ink_text = "#f4f6f4"
@@ -169,6 +227,8 @@ water = "#5e7e96"
 pickup = "#f0a27a"
 dropoff = "#8ccfc6"
 trailer = "#ede3da"
+trailer_shade = "#cfc3b8"
+trailer_deep = "#ada196"
 window = "#f2c98a"
 ink = "#f1e7de"
 ink_text = "#2e2c45"
@@ -193,6 +253,8 @@ water = "#a8cec9"
 pickup = "#d8705a"
 dropoff = "#468a8d"
 trailer = "#fff8f3"
+trailer_shade = "#ebddd5"
+trailer_deep = "#d2c1b8"
 window = "#fbede4"
 ink = "#483846"
 ink_text = "#fff8f3"

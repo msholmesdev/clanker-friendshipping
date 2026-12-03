@@ -13,6 +13,19 @@
 //!   `deliver` load and unload a truck that stands slow in the yard, and pay
 //!   by the game's `goods::pay`; a load taken restocks after `restock`.
 //! - The `bank` is the shared bank, which `contribute` pays into.
+//! - A truck's `vehicle` is what the others draw it as, the small truck or
+//!   the semi: a player's client sets it with `set_vehicle`, and a truck no
+//!   player has is a bot's, by its id.
+//!
+//! A player is admitted only when signed in (the engine's A125): one
+//! SpacetimeAuth sign-in for every game of the engine and its hub, so a
+//! player's Identity here is the one they have in the hub and every other
+//! game. `client_connected` refuses a connection whose token is not
+//! SpacetimeAuth's for the clanker client, or of an issuer and audience the
+//! database's owner has trusted with `trust`, such as the engine's test issuer
+//! on a local server. The owner, who published the database and whom `init`
+//! records, is admitted with the CLI's own login, so `spacetime sql` and
+//! `spacetime call` work. This is the rule of the engine's own modules.
 //!
 //! The rules are plain functions on `&ReducerContext` that take the time in
 //! microseconds, so the tests run natively at any time they choose:
@@ -25,7 +38,17 @@ use friendshipping::Tuning;
 use friendshipping::city::{City, SiteId, SiteKind};
 use friendshipping::goods::{self, GoodsKind, Load};
 use friendshipping::traffic;
-use spacetimedb::{Identity, ReducerContext, ScheduleAt, SpacetimeType, Table, TimeDuration, Timestamp, reducer, table};
+use spacetimedb::{Identity, ReducerContext, ScheduleAt, SpacetimeType, Table, TimeDuration, Timestamp, log, reducer, table};
+
+/// SpacetimeAuth's issuer, one for every project of it, as the engine's
+/// `net::ISSUER`.
+pub const ISSUER: &str = "https://auth.spacetimedb.com/oidc";
+
+/// The clanker project's clients, the `aud` of a player's token, as the
+/// engine's `net::CLIENT_ID`. SpacetimeAuth has one issuer for every project,
+/// so the audience is what ties a token to the engine's players. A test checks
+/// these against the engine's source.
+pub const CLIENTS: &[&str] = &["client_0357RM5IWUVSW75AnmJSFB"];
 
 /// The city and the tuning, worked out once for each instance of the module:
 /// both are built into it, so every instance has the same.
@@ -101,6 +124,36 @@ impl Cargo {
     }
 }
 
+/// What a truck is, as the game's `truck::Vehicle`: the small truck, or the
+/// semi, which the others draw with its trailer while it has a load.
+#[derive(SpacetimeType, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vehicle {
+    Truck,
+    Semi,
+}
+
+impl Vehicle {
+    pub fn game(self) -> friendshipping::truck::Vehicle {
+        match self {
+            Vehicle::Truck => friendshipping::truck::Vehicle::Truck,
+            Vehicle::Semi => friendshipping::truck::Vehicle::Semi,
+        }
+    }
+
+    pub fn of(vehicle: friendshipping::truck::Vehicle) -> Vehicle {
+        match vehicle {
+            friendshipping::truck::Vehicle::Truck => Vehicle::Truck,
+            friendshipping::truck::Vehicle::Semi => Vehicle::Semi,
+        }
+    }
+}
+
+/// What the bot of truck `id` drives while no player has it: every other
+/// truck is a semi.
+pub fn bot_vehicle(id: u32) -> Vehicle {
+    if id % 2 == 1 { Vehicle::Semi } else { Vehicle::Truck }
+}
+
 /// A player: who they are, their name, and their truck.
 #[table(accessor = player, public)]
 #[derive(Clone, Debug, PartialEq)]
@@ -135,6 +188,11 @@ pub struct Truck {
     /// The last delivery's drop-off and pay.
     pub last_paid: Option<Site>,
     pub last_pay: u32,
+    /// What it is drawn as. Last and with a default, so adding it to a
+    /// database that had none was an automatic migration: its trucks were
+    /// small trucks, and its bots took their own at their next site.
+    #[default(Vehicle::Truck)]
+    pub vehicle: Vehicle,
 }
 
 /// Where a truck is, and when it was there.
@@ -223,8 +281,30 @@ pub struct TickTimer {
     pub scheduled_at: ScheduleAt,
 }
 
+/// The database's owner: whoever published it first, as `init` saw them.
+#[table(accessor = owner)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Owner {
+    #[primary_key]
+    pub id: u8,
+    pub identity: Identity,
+}
+
+/// An issuer and audience the owner trusts beside SpacetimeAuth's, such as
+/// the engine's test issuer on a local server. Private.
+#[table(accessor = trusted)]
+#[derive(Clone, Debug, PartialEq)]
+pub struct Trusted {
+    #[primary_key]
+    #[auto_inc]
+    pub id: u64,
+    pub issuer: String,
+    pub audience: String,
+}
+
 #[reducer(init)]
 pub fn init(ctx: &ReducerContext) {
+    record_owner(ctx);
     let now = ctx.timestamp.to_micros_since_unix_epoch();
     start(ctx, now);
     let every = TimeDuration::from_micros((rules().tuning.online.tick * MICROS) as i64);
@@ -241,9 +321,27 @@ pub fn join(ctx: &ReducerContext, name: String) -> Result<(), String> {
     join_as(ctx, ctx.sender(), &name).map(|_| ())
 }
 
+/// Admits a signed-in player, or refuses with why, which the module's log
+/// keeps: the client is told nothing over its WebSocket.
+#[reducer(client_connected)]
+pub fn client_connected(ctx: &ReducerContext) -> Result<(), String> {
+    let admitted = admit(ctx);
+    if let Err(why) = &admitted {
+        log::info!("refused {}: {why}", ctx.sender());
+    }
+    admitted
+}
+
 #[reducer(client_disconnected)]
 pub fn client_disconnected(ctx: &ReducerContext) {
     leave(ctx, ctx.sender());
+}
+
+/// Trusts tokens of `issuer` for `audience` too, as the engine's test issuer
+/// on a local server. Only the owner may.
+#[reducer]
+pub fn trust(ctx: &ReducerContext, issuer: String, audience: String) -> Result<(), String> {
+    trust_issuer(ctx, issuer, audience)
 }
 
 /// The caller's truck is at this pose now.
@@ -251,6 +349,12 @@ pub fn client_disconnected(ctx: &ReducerContext) {
 pub fn drive(ctx: &ReducerContext, x: f32, y: f32, heading: f32, vx: f32, vy: f32) -> Result<(), String> {
     let now = ctx.timestamp.to_micros_since_unix_epoch();
     drive_at(ctx, ctx.sender(), now, vec2(x, y), heading, vec2(vx, vy))
+}
+
+/// The caller's truck is a `vehicle` now, as the others draw it.
+#[reducer]
+pub fn set_vehicle(ctx: &ReducerContext, vehicle: Vehicle) -> Result<(), String> {
+    set_vehicle_of(ctx, ctx.sender(), vehicle)
 }
 
 /// Loads the caller's truck at the pickup `DF number`.
@@ -334,6 +438,7 @@ pub fn start(ctx: &ReducerContext, now: i64) {
             contributed: 0,
             last_paid: None,
             last_pay: 0,
+            vehicle: bot_vehicle(id),
         });
         set_pose(ctx, id, at, 0.0, Vec2::ZERO, now);
         ctx.db.bot().insert(Bot {
@@ -346,15 +451,80 @@ pub fn start(ctx: &ReducerContext, now: i64) {
     }
 }
 
-/// A name a player may have: 1 to [`NAME_MOST`] letters, digits and spaces,
-/// in capitals.
-pub fn clean_name(name: &str) -> Result<String, String> {
-    let name = name.trim().to_ascii_uppercase();
-    let fits = (1..=NAME_MOST).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ');
-    if fits {
+/// [`init`]: the sender is the owner.
+pub fn record_owner(ctx: &ReducerContext) {
+    if ctx.db.owner().id().find(0).is_none() {
+        ctx.db.owner().insert(Owner {
+            id: 0,
+            identity: ctx.sender(),
+        });
+    }
+}
+
+/// [`client_connected`]'s rule: the owner, or a token of a trusted issuer
+/// whose audience names a trusted client.
+pub fn admit(ctx: &ReducerContext) -> Result<(), String> {
+    let owner = ctx.db.owner().id().find(0);
+    if owner.as_ref().is_some_and(|owner| owner.identity == ctx.sender()) {
+        return Ok(());
+    }
+    let Some(jwt) = ctx.sender_auth().jwt() else {
+        return Err("no token: a player signs in first".to_string());
+    };
+    let (issuer, audience) = (jwt.issuer(), jwt.audience());
+    let trusted: Vec<(String, String)> = (CLIENTS.iter())
+        .map(|client| (ISSUER.to_string(), client.to_string()))
+        .chain(ctx.db.trusted().iter().map(|row| (row.issuer, row.audience)))
+        .collect();
+    let mut known_issuer = false;
+    for (by, client) in trusted {
+        if by == issuer {
+            known_issuer = true;
+            if audience.contains(&client) {
+                return Ok(());
+            }
+        }
+    }
+    if known_issuer {
+        Err(format!("a token of {issuer} for {audience:?}, which is not the engine's client"))
+    } else {
+        Err(format!("a token of {issuer}, which this database does not trust"))
+    }
+}
+
+/// [`trust`].
+pub fn trust_issuer(ctx: &ReducerContext, issuer: String, audience: String) -> Result<(), String> {
+    let owner = ctx.db.owner().id().find(0);
+    if owner.is_none_or(|owner| owner.identity != ctx.sender()) {
+        return Err("only the database's owner trusts an issuer".to_string());
+    }
+    if issuer.is_empty() || audience.is_empty() {
+        return Err("an issuer and an audience are both named".to_string());
+    }
+    let had = (ctx.db.trusted().iter()).any(|row| row.issuer == issuer && row.audience == audience);
+    if !had {
+        log::info!("trusts {issuer} for {audience}");
+        ctx.db.trusted().insert(Trusted { id: 0, issuer, audience });
+    }
+    Ok(())
+}
+
+/// A name as the game draws it: the name the player chose in the hub, which
+/// may be up to 24 characters of any letters, made capitals, with what the
+/// game's font cannot draw left out, cut to [`NAME_MOST`]. A friend code,
+/// `K7QM-3XPA`, stays as it is. Err when nothing is left.
+pub fn clean_name(given: &str) -> Result<String, String> {
+    let kept: String = (given.chars())
+        .map(|c| c.to_ascii_uppercase())
+        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-')
+        .collect();
+    let words: Vec<&str> = kept.split_whitespace().collect();
+    let cut: String = words.join(" ").chars().take(NAME_MOST).collect();
+    let name = cut.trim_end().to_string();
+    if name.chars().any(|c| c.is_ascii_alphanumeric()) {
         Ok(name)
     } else {
-        Err(format!("a name is 1 to {NAME_MOST} letters, digits and spaces, not `{name}`"))
+        Err(format!("a name has letters or digits, and `{given}` has none the game draws"))
     }
 }
 
@@ -396,6 +566,17 @@ pub fn join_as(ctx: &ReducerContext, who: Identity, name: &str) -> Result<u32, S
     Ok(id)
 }
 
+/// [`set_vehicle`]: `who`'s truck is a `vehicle` now. Its bot, while they
+/// are away, drives it as it is.
+pub fn set_vehicle_of(ctx: &ReducerContext, who: Identity, vehicle: Vehicle) -> Result<(), String> {
+    let mut truck = truck_of(ctx, who)?;
+    if truck.vehicle != vehicle {
+        truck.vehicle = vehicle;
+        ctx.db.truck().id().update(truck);
+    }
+    Ok(())
+}
+
 /// `who` has gone: a bot drives their truck from where it is.
 pub fn leave(ctx: &ReducerContext, who: Identity) {
     let Some(mut player) = ctx.db.player().identity().find(who) else { return };
@@ -433,13 +614,13 @@ pub fn drive_at(ctx: &ReducerContext, who: Identity, now: i64, pos: Vec2, headin
     if !finite || !city.world.contains(pos) {
         return Err(format!("a pose outside the city: {pos:?}"));
     }
-    if velocity.length() > tuning.truck.max_speed * 1.01 {
+    if velocity.length() > tuning.top_speed() * 1.01 {
         return Err(format!("a truck at {} pixels a second", velocity.length()));
     }
     let last = ctx.db.pose().truck().find(truck.id).ok_or("the truck has no pose")?;
     let seconds = ((now - last.at.to_micros_since_unix_epoch()) as f32 / MICROS).max(0.0);
     let moved = (pos - last.pos()).length();
-    let most = tuning.truck.max_speed * seconds * tuning.online.slack + tuning.online.jump;
+    let most = tuning.top_speed() * seconds * tuning.online.slack + tuning.online.jump;
     if moved > most {
         return Err(format!("the truck moved {moved:.0} pixels in {seconds:.2} s, past {most:.0}"));
     }
@@ -622,7 +803,12 @@ pub fn drive_bot(ctx: &ReducerContext, id: u32, seconds: f32, now: i64) {
             }
         }
     }
-    let truck = ctx.db.truck().id().find(id).unwrap_or(truck);
+    let mut truck = ctx.db.truck().id().find(id).unwrap_or(truck);
+    if truck.owner.is_none() && truck.vehicle != bot_vehicle(id) {
+        // A truck of a world made before vehicles takes its bot's.
+        truck.vehicle = bot_vehicle(id);
+        ctx.db.truck().id().update(truck.clone());
+    }
     let next = next_site(ctx, &truck, pose.pos(), pose.heading);
     bot.target = Some(Site::of(next));
     bot.waited = 0.0;

@@ -8,11 +8,11 @@ mod common;
 
 use engine::prelude::*;
 use friendshipping::city::{City, SiteId};
-use friendshipping::goods::{GoodsKind, Load};
+use friendshipping::goods::{self, GoodsKind, Load};
 use friendshipping::online::{Ask, Pose, REMOTE_IDS, Shared};
 use friendshipping::palette::Family;
-use friendshipping::truck::Truck;
-use friendshipping::{Event, Tuning, World};
+use friendshipping::truck::{self, Rig, Truck, Vehicle};
+use friendshipping::{Event, Standing, Tuning, World};
 
 /// Ten cells by seven: DF 1's yard at the top left, RF 1's at the top right
 /// and RF 2's at the bottom right, as in `tests/deliveries.rs`.
@@ -93,6 +93,12 @@ fn shared(world: &World) -> Shared {
         bank: 0,
         players: 1,
     }
+}
+
+fn drawn(world: &World) -> DrawList {
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    list
 }
 
 fn texts(world: &World) -> Vec<String> {
@@ -212,7 +218,7 @@ fn a_load_from_the_server_turns_the_gps_and_a_delivery_shows_its_pay() {
 fn another_truck_is_eased_to_its_pose_and_led_on_by_its_velocity() {
     let mut world = online();
     let start = world.city.start + vec2(200.0, 0.0);
-    world.set_remote(2, "BO", Family::Teal, false, None);
+    world.set_remote(2, "BO", Family::Teal, Vehicle::Truck, false, None);
     world.set_pose(2, still(start));
     let shown = |world: &World| world.online.as_ref().unwrap().others[0].shown;
     assert_eq!(shown(&world).pos, start, "its first pose is where it is drawn");
@@ -246,12 +252,12 @@ fn another_truck_is_eased_to_its_pose_and_led_on_by_its_velocity() {
 fn other_trucks_in_view_are_drawn_with_their_names_and_on_the_minimap() {
     let mut world = online();
     let near = world.truck.pos + vec2(150.0, 0.0);
-    world.set_remote(2, "BO", Family::Teal, false, Some(load(5, None)));
+    world.set_remote(2, "BO", Family::Teal, Vehicle::Truck, false, Some(load(5, None)));
     world.set_pose(2, still(near));
-    world.set_remote(3, "TRUCK 4", Family::Lilac, true, None);
+    world.set_remote(3, "TRUCK 4", Family::Lilac, Vehicle::Truck, true, None);
     world.set_pose(3, still(near + vec2(5000.0, 5000.0)));
     // Its own truck from the server is not another.
-    world.set_remote(7, "ADA", Family::Sand, false, None);
+    world.set_remote(7, "ADA", Family::Sand, Vehicle::Truck, false, None);
     assert_eq!(world.online.as_ref().unwrap().others.len(), 2);
 
     let mut list = DrawList::new();
@@ -267,6 +273,66 @@ fn other_trucks_in_view_are_drawn_with_their_names_and_on_the_minimap() {
 
     world.drop_remote(2);
     assert_eq!(world.online.as_ref().unwrap().others.len(), 1);
+}
+
+#[test]
+fn a_remote_semi_is_drawn_with_its_trailer_when_loaded_and_as_a_bobtail_when_not() {
+    let mut world = online();
+    assert_eq!(world.truck.rig, Rig::Truck);
+    // BO's semi points south, its middle just behind the player's foot by
+    // the small truck's length: as a bobtail it stands behind the player,
+    // and with its trailer it reaches past and stands in front.
+    let foot = (world.truck.body().corners().into_iter()).map(|corner| corner.y).fold(f32::MIN, f32::max);
+    let pose = Pose {
+        pos: vec2(world.truck.pos.x + 150.0, foot - truck::HALF.x - 1.0),
+        heading: std::f32::consts::FRAC_PI_2,
+        velocity: Vec2::ZERO,
+    };
+    let parts = |world: &World| -> Vec<Color> {
+        (drawn(world).tagged("truck"))
+            .filter(|command| command.tag.is_some_and(|tag| tag.id == REMOTE_IDS + 2))
+            .filter_map(|command| match &command.op {
+                Op::Polygon { color, .. } => Some(*color),
+                _ => None,
+            })
+            .collect()
+    };
+    let in_front = |world: &World| {
+        let order = world.standing_order();
+        let at = |standing| order.iter().position(|it| *it == standing).unwrap();
+        at(Standing::Remote(0)) > at(Standing::Truck)
+    };
+    let remote = |world: &World| world.online.as_ref().unwrap().others[0].clone();
+    let tires = world.tuning.semi_colors.tire;
+    let trailer = world.look().palette.trailer;
+
+    world.set_remote(2, "BO", Family::Teal, Vehicle::Semi, false, None);
+    world.set_pose(2, pose);
+    assert_eq!(remote(&world).rig(), Rig::Bobtail);
+    let bobtail = parts(&world);
+    assert!(!bobtail.is_empty(), "the bobtail is drawn");
+    assert!(!bobtail.contains(&trailer), "with no trailer");
+    assert!(!in_front(&world), "the bobtail is short: it stands behind the player");
+
+    let carried = load(5, None);
+    world.set_remote(2, "BO", Family::Teal, Vehicle::Semi, false, Some(carried));
+    assert_eq!(remote(&world).rig(), Rig::Semi);
+    let semi = parts(&world);
+    assert!(semi.len() > bobtail.len() + 5, "{} parts, the bobtail {}", semi.len(), bobtail.len());
+    let color = goods::load_color(&world.look(), &carried);
+    assert!(semi.contains(&color), "its {:?} in the load's color", goods::freight(&carried));
+    let tire_parts = semi.iter().filter(|c| **c == tires).count();
+    assert!(tire_parts >= 6, "the tractor's axles, the trailer's three and its plate: {tire_parts}");
+    assert!(in_front(&world), "its trailer reaches past the player's foot");
+
+    // The small truck with the same load is the small truck, its stripe in
+    // the load's color, and stands as the small truck.
+    world.set_remote(2, "BO", Family::Teal, Vehicle::Truck, false, Some(carried));
+    assert_eq!(remote(&world).rig(), Rig::Truck);
+    let small = parts(&world);
+    assert!(small.contains(&color));
+    assert_eq!(small.iter().filter(|c| **c == tires).count(), 0, "no semi's tires on it");
+    assert!(!in_front(&world));
 }
 
 #[test]

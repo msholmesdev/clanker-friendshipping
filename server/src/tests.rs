@@ -6,6 +6,15 @@ use spacetimedb::{ConnectionId, Identity};
 
 use super::*;
 
+/// A reducer call with the claims `payload`, a JWT's as a server validated it.
+fn call_with<T>(test: &TestContext, payload: &str, body: impl FnOnce(&ReducerContext) -> Result<T, String>) -> Result<T, String> {
+    let auth = TestAuth::from_jwt_payload(payload, ConnectionId::from_u128(2)).unwrap();
+    test.with_reducer_tx(auth, body)
+}
+
+/// The CLI's own login, which publishes the database and owns it.
+const OWNER: &str = r#"{"iss":"https://auth.spacetimedb.com","sub":"the-owner"}"#;
+
 /// The time the tests start at, in microseconds.
 const T0: i64 = 1_000_000_000;
 
@@ -27,6 +36,11 @@ fn call<T>(test: &TestContext, name: &str, body: impl FnOnce(&ReducerContext) ->
 
 fn started() -> TestContext {
     let test = TestContext::new().unwrap();
+    call_with(&test, OWNER, |ctx| {
+        record_owner(ctx);
+        Ok(())
+    })
+    .unwrap();
     call(&test, "server", |ctx| {
         start(ctx, T0);
         Ok(())
@@ -99,12 +113,86 @@ fn a_player_takes_a_free_truck_and_keeps_it() {
 }
 
 #[test]
-fn a_bad_name_and_a_full_server_are_refused() {
+fn a_player_sets_what_their_truck_is_and_keeps_it_while_away() {
     let test = started();
-    for name in ["", "   ", "ABCDEFGHIJKLM", "A_B", "É"] {
-        let refused = call(&test, "ada", |ctx| join_as(ctx, who("ada"), name)).unwrap_err();
-        assert!(refused.contains("a name is"), "{name}: {refused}");
+    let ada = call(&test, "ada", |ctx| join_as(ctx, who("ada"), "ADA")).unwrap();
+    assert_eq!(truck(&test, ada).vehicle, Vehicle::Truck, "her truck is as its bot had it");
+    call(&test, "ada", |ctx| set_vehicle_of(ctx, who("ada"), Vehicle::Semi)).unwrap();
+    assert_eq!(truck(&test, ada).vehicle, Vehicle::Semi);
+    assert_eq!(Vehicle::of(truck(&test, ada).vehicle.game()), Vehicle::Semi);
+    let refused = call(&test, "bo", |ctx| set_vehicle_of(ctx, who("bo"), Vehicle::Semi));
+    assert!(refused.is_err(), "Bo has not joined, so he has no truck to set");
+
+    // Ada goes: her bot drives her semi as it is, at every site.
+    call(&test, "ada", |ctx| {
+        leave(ctx, who("ada"));
+        Ok(())
+    })
+    .unwrap();
+    let every = rules().tuning.online.tick;
+    for n in 1..=(30.0 / every) as u32 {
+        call(&test, "server", |ctx| {
+            step(ctx, at(n as f32 * every));
+            Ok(())
+        })
+        .unwrap();
     }
+    assert_eq!(truck(&test, ada).vehicle, Vehicle::Semi);
+    let refused = call(&test, "ada", |ctx| set_vehicle_of(ctx, who("ada"), Vehicle::Truck));
+    assert!(refused.is_err(), "a truck a bot drives is not set");
+}
+
+#[test]
+fn a_bot_drives_its_own_vehicle_and_an_old_world_takes_them() {
+    let test = started();
+    let trucks = rules().tuning.online.trucks;
+    for id in 0..trucks {
+        assert_eq!(truck(&test, id).vehicle, bot_vehicle(id));
+    }
+    assert!((0..trucks).any(|id| bot_vehicle(id) == Vehicle::Semi), "some bots drive semis");
+    assert!((0..trucks).any(|id| bot_vehicle(id) == Vehicle::Truck), "and some small trucks");
+
+    // A world made before vehicles has small trucks only, as the migration
+    // left them: each bot takes its own at its next site, its first tick.
+    for id in 0..trucks {
+        let mut row = truck(&test, id);
+        row.vehicle = Vehicle::Truck;
+        test.db.truck().id().update(row);
+    }
+    call(&test, "server", |ctx| {
+        step(ctx, at(rules().tuning.online.tick));
+        Ok(())
+    })
+    .unwrap();
+    for id in 0..trucks {
+        assert_eq!(truck(&test, id).vehicle, bot_vehicle(id), "truck {id}");
+    }
+}
+
+#[test]
+fn a_hub_name_is_drawn_in_capitals_and_a_name_with_nothing_to_draw_is_refused() {
+    let cases = [
+        ("ada", "ADA"),
+        ("  Bo  Peep ", "BO PEEP"),
+        ("Zoë_Lane", "ZOLANE"),
+        ("Rumpelstiltskin the Third", "RUMPELSTILTS"),
+        ("K7QM-3XPA", "K7QM-3XPA"),
+        ("Long name   that ends", "LONG NAME TH"),
+        ("Twelve chars x", "TWELVE CHARS"),
+    ];
+    for (given, drawn) in cases {
+        assert_eq!(clean_name(given).as_deref(), Ok(drawn), "{given}");
+    }
+    let test = started();
+    for name in ["", "   ", "---", "ÉÉ", "🚚"] {
+        let refused = call(&test, "ada", |ctx| join_as(ctx, who("ada"), name)).unwrap_err();
+        assert!(refused.contains("a name has letters or digits"), "{name}: {refused}");
+    }
+}
+
+#[test]
+fn a_full_server_is_refused() {
+    let test = started();
     for n in 0..rules().tuning.online.trucks {
         let name = format!("p{n}");
         call(&test, &name, |ctx| join_as(ctx, who(&name), &name)).unwrap();
@@ -275,3 +363,46 @@ fn a_bot_pays_its_share_of_a_player_pay() {
     assert_eq!(pay, (full as f32 * rules().tuning.online.bot_pay).round() as u32);
 }
 
+
+/// A player of the engine's one sign-in is admitted: SpacetimeAuth's token
+/// for the clanker client. A token of SpacetimeAuth for another app, of an
+/// issuer nobody trusts, or none at all, is refused; the owner is admitted
+/// with the CLI's login, and only the owner trusts another issuer.
+#[test]
+fn only_a_signed_in_player_or_the_owner_is_admitted() {
+    let test = started();
+    let player = format!(r#"{{"iss":"{ISSUER}","sub":"ada","aud":["{}"]}}"#, CLIENTS[0]);
+    call_with(&test, &player, admit).unwrap();
+    call_with(&test, OWNER, admit).unwrap();
+
+    let other_app = format!(r#"{{"iss":"{ISSUER}","sub":"ada","aud":["someone-else"]}}"#);
+    let refused = call_with(&test, &other_app, admit).unwrap_err();
+    assert!(refused.contains("not the engine's client"), "{refused}");
+    let test_issuer = r#"{"iss":"http://127.0.0.1:8765","sub":"bo","aud":["clanker-test"]}"#;
+    let refused = call_with(&test, test_issuer, admit).unwrap_err();
+    assert!(refused.contains("does not trust"), "{refused}");
+    let none = test.with_reducer_tx(TestAuth::internal(), admit).unwrap_err();
+    assert!(none.contains("no token"), "{none}");
+
+    // Only the owner trusts the test issuer, and then its players come in.
+    let trust_it = |ctx: &ReducerContext| trust_issuer(ctx, "http://127.0.0.1:8765".into(), "clanker-test".into());
+    let refused = call_with(&test, &player, trust_it).unwrap_err();
+    assert!(refused.contains("only the database's owner"), "{refused}");
+    call_with(&test, OWNER, trust_it).unwrap();
+    call_with(&test, OWNER, trust_it).unwrap();
+    assert_eq!(test.db.trusted().count(), 1, "trusted once");
+    call_with(&test, test_issuer, admit).unwrap();
+}
+
+/// The issuer and client this module admits are the ones the engine signs
+/// players in with: its `net` crate's, read from its source beside this game.
+#[test]
+fn the_issuer_and_client_are_the_engines() {
+    let source = std::fs::read_to_string("../../clanker-engine/crates/net/src/token.rs").expect("the engine beside the game");
+    let constant = |name: &str| -> String {
+        let line = source.lines().find(|line| line.starts_with(&format!("pub const {name}: &str = "))).expect(name);
+        line.split('"').nth(1).expect("a string").to_string()
+    };
+    assert_eq!(constant("ISSUER"), ISSUER);
+    assert_eq!(CLIENTS, [constant("CLIENT_ID").as_str()]);
+}

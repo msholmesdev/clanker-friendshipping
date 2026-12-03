@@ -17,6 +17,7 @@ fn street_in(style: Style) -> DrawList {
         style,
         palette: tuning.palettes.get(PaletteName::DesertNoon),
         goods: &tuning.goods,
+        semi: &tuning.semi_colors,
     };
     let mut list = DrawList::new();
     list.clear(look.palette.road);

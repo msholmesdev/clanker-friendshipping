@@ -6,6 +6,7 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
 use super::cargo_type::Cargo;
 use super::site_type::Site;
+use super::vehicle_type::Vehicle;
 
 #[derive(__lib::ser::Serialize, __lib::de::Deserialize, Clone, PartialEq, Debug)]
 #[sats(crate = __lib)]
@@ -23,6 +24,7 @@ pub struct Truck {
     pub contributed: u64,
     pub last_paid: Option<Site>,
     pub last_pay: u32,
+    pub vehicle: Vehicle,
 }
 
 impl __sdk::InModule for Truck {
@@ -46,6 +48,7 @@ pub struct TruckCols {
     pub contributed: __sdk::__query_builder::Col<Truck, u64>,
     pub last_paid: __sdk::__query_builder::Col<Truck, Option<Site>>,
     pub last_pay: __sdk::__query_builder::Col<Truck, u32>,
+    pub vehicle: __sdk::__query_builder::Col<Truck, Vehicle>,
 }
 
 impl __sdk::__query_builder::HasCols for Truck {
@@ -65,6 +68,7 @@ impl __sdk::__query_builder::HasCols for Truck {
             contributed: __sdk::__query_builder::Col::new(table_name, "contributed"),
             last_paid: __sdk::__query_builder::Col::new(table_name, "last_paid"),
             last_pay: __sdk::__query_builder::Col::new(table_name, "last_pay"),
+            vehicle: __sdk::__query_builder::Col::new(table_name, "vehicle"),
         }
     }
 }

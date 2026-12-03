@@ -14,20 +14,26 @@ It is not the engine's lockstep (A97's shape 2), where every client steps the sa
 
 **Who decides what.** Each client drives its own truck at 60 steps a second, as offline, and sends its pose ten times a second (`[online] send_every`). The server takes a pose only if the truck could have got there since the last one (`slack`, `jump`). The server alone decides loads and money: a truck slow in a yard sends an ask, and the load or the pay arrives back as rows. Other trucks are drawn from their last pose, led on by their velocity for at most `lead` seconds and eased toward it (`smooth`). Trucks do not bump each other, and each client's cars are its own.
 
-**Bots.** `[online] trucks` trucks exist from the start, every one a bot's. A player who joins takes the first one nobody has and keeps it by their token. A bot drives the road route along the right-hand lane at `bot_speed`, from pickup to drop-off: after a delivery it heads for one of the four nearest pickups with a load, at random. Its pay is `bot_pay` of a player's.
+**Who a player is.** A player signs in once with the engine's account (A125): SpacetimeAuth, the one sign-in of every Clanker game, the launcher and the hub, kept in `account.json` of the system's app data folder (`%APPDATA%\Clanker` on Windows). `cargo online` opens the system's browser on the sign-in when the player is signed out, and refreshes the token by itself after. The token's identity is the player: the same sign-in is the same truck on any machine. Their name is the one they chose in the hub, the launcher's Friends, in capitals and cut to 12; `--name` is used only while the hub has none or cannot be reached. While they play, the hub tells their friends they are in FriendShipping IO, on which database, and that they left when they quit.
+
+**Who the server admits.** `client_connected` refuses a connection whose token is not the engine's client of SpacetimeAuth or of an issuer the database's owner trusts with the owner-only reducer `trust(issuer, audience)`; the owner, who published it, is always admitted. A refused client sees only its connection closed: `spacetime logs friendshipping` says why. The owner is recorded when the database is made, so a database published before 2026-12-02 is published again with `--delete-data`.
+
+**Bots.** `[online] trucks` trucks exist from the start, every one a bot's. A player who joins takes the first one nobody has and keeps it by their identity. A bot drives the road route along the right-hand lane at `bot_speed`, from pickup to drop-off: after a delivery it heads for one of the four nearest pickups with a load, at random. Its pay is `bot_pay` of a player's.
 
 ## Tables and reducers
 
 | Table | Public | Holds |
 |---|---|---|
 | `player` | yes | A player's identity, name, truck and whether they are online. |
-| `truck` | yes | Owner, name, whether a bot drives it, cargo, money and the numbers for the boards: earned, loads, deliveries, distance, given to the bank. |
+| `truck` | yes | Owner, name, whether a bot drives it, cargo, money, the numbers for the boards: earned, loads, deliveries, distance, given to the bank; and its `vehicle`, `Truck` or `Semi`, what the others draw it as. |
 | `pose` | yes | Each truck's place, heading, velocity and time, apart from `truck` because it changes ten times a second. |
 | `dock` | yes | Each pickup's load, or when its next is ready. |
 | `bank` | yes | The shared bank. |
 | `bot`, `counter`, `tick_timer` | no | A bot's way, the server's counts and seed, the tick's timer. |
 
-Reducers: `join(name)`, `drive(x, y, heading, vx, vy)`, `pick_up(number)`, `deliver(number)` and `contribute(amount)`. `client_disconnected` hands the truck to its bot, and `tick` runs every `[online] tick` seconds.
+`owner` and `trusted`, private, hold who published the database and the issuers it trusts.
+
+Reducers: `join(name)`, `trust(issuer, audience)`, `drive(x, y, heading, vx, vy)`, `set_vehicle(vehicle)`, `pick_up(number)`, `deliver(number)` and `contribute(amount)`. A client calls `set_vehicle` whenever its truck's row says another vehicle than it drives, as on joining and after the key 5. A truck no player has is a bot's, a semi when its id is odd. `client_disconnected` hands the truck to its bot, and `tick` runs every `[online] tick` seconds.
 
 ## Running it on this machine
 
@@ -42,10 +48,17 @@ Reducers: `join(name)`, `drive(x, y, heading, vx, vy)`, `pick_up(number)`, `deli
    spacetime publish --server http://127.0.0.1:3000 --bin-path server/target/wasm32-unknown-unknown/release/friendshipping_server.wasm friendshipping
    ```
 
-3. Play: `cargo online --name ADA`, and another window with `cargo online --name BO`. Esc quits.
-4. Check it end to end: `cargo online-check` drives one client's truck by the auto-steer to a load and a delivery, and checks the other sees it and that a bot takes over when it leaves. It runs in real time, about 80 to 150 seconds.
+3. Trust the engine's test issuer, as the owner, so made-up players can sign in on this machine:
 
-`spacetime sql --server http://127.0.0.1:3000 friendshipping "SELECT * FROM truck"` shows the tables. `cargo online` keeps its token in `out/online/NAME.token`; delete it and the next join is a new player, with a new truck.
+   ```powershell
+   spacetime call --server http://127.0.0.1:3000 friendshipping trust '"http://127.0.0.1:8765"' '"clanker-test"'
+   ```
+
+4. The hub, for names and presence: the engine's `cargo ship hub --server http://127.0.0.1:3000`, run in `../clanker-engine`, publishes `clanker-hub` on the same server and trusts the test issuer there. Without it the game plays, with `--name` for a name and no presence.
+5. Play as yourself: `cargo online`, signing in in the browser. Or as two made-up players, in two windows: `cargo online --as ADA` and `cargo online --as BO`. Esc quits. `--hub URI` names a hub on another server than the game's.
+6. Check it end to end: `cargo online-check` signs ADA and BO in through the test issuer. It checks that a token of an audience the database does not trust is refused; that the hub, if the server has one, takes ADA's name and her presence; that ADA's auto-steer takes a load and delivers it for pay, that BO sees her near where she drives, that ADA sees BO's truck as the vehicle he changes to, and that a bot takes over when she leaves. It runs in real time, about 80 to 150 seconds.
+
+`spacetime sql --server http://127.0.0.1:3000 friendshipping "SELECT * FROM truck"` shows the tables.
 
 After a change to the module's tables or reducers, generate the client's bindings again:
 
@@ -53,11 +66,17 @@ After a change to the module's tables or reducers, generate the client's binding
 spacetime generate --lang rust --bin-path server/target/wasm32-unknown-unknown/release/friendshipping_server.wasm --out-dir online/src/bindings -y
 ```
 
-A change to `tuning.toml` changes the server too, since the module builds it in: publish again. A publish that changes a table's columns needs `--delete-data`, which empties the world.
+A change to `tuning.toml` changes the server too, since the module builds it in: publish again. A publish that adds a column to a table is an automatic migration when the column is the table's last and has a `#[default(...)]`, as `truck.vehicle` does: the rows keep their data and take the default. It disconnects every client, so the CLI asks before it, and `--break-clients` says yes:
+
+```powershell
+spacetime publish --server http://127.0.0.1:3000 --bin-path server/target/wasm32-unknown-unknown/release/friendshipping_server.wasm --break-clients friendshipping
+```
+
+Any other change of a table's columns, one removed, moved or with no default, needs `--delete-data`, which empties the world.
 
 ## Tests
 
-- `cd server; cargo test`: the server's rules on SpacetimeDB's test datastore: joining, a full server, poses refused, loading and paying in yards, restocking, the bank, the bot's share of pay, and five minutes of bots running the loop.
+- `cd server; cargo test`: the server's rules on SpacetimeDB's test datastore: who is admitted and who may trust an issuer, hub names in capitals, joining, a full server, a player's vehicle and the bots', poses refused, loading and paying in yards, restocking, the bank, the bot's share of pay, and five minutes of bots running the loop.
 - `cargo test --test online`: the game's side with no server.
 - `cargo online-check`: the two together through a real server.
 
@@ -65,6 +84,6 @@ A change to `tuning.toml` changes the server too, since the module builds it in:
 
 - **The browser.** The client is desktop only. The engine's web player steps a `World` it owns, and a game cannot hand it data from outside between steps. The engine needs a hook for that, a proposal for its owner. The SDK has a browser build, which the engine's lockstep already uses.
 - **Hosting.** Publishing to a hosted server (maincloud or a VPS) puts a public database on the owner's account, so it is the owner's to do.
-- **Sign-in.** A player is their token file; nothing links an email.
+- **Hosting the sign-in.** On a hosted server the module admits the engine's client of SpacetimeAuth as it is; the hub is the engine's `clanker-hub` on its own server, which `--hub` names.
 - **Trucks bumping each other**, the neglect bonus, the currency cap, the delivery board, cosmetics and the boards. The `truck` table already counts what the boards need.
 - **Cheating.** The server checks speed and yards, not walls: a client could drive through a building. That is fine among friends.

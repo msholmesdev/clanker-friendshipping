@@ -14,7 +14,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::city::{City, SiteId, SiteKind};
-use crate::look::{Look, grow, shift};
+use crate::look::{Freight, Look, grow, shift};
 use crate::palette::Family;
 
 /// How the goods come and pay, the `[loads]` table of `tuning.toml`.
@@ -328,6 +328,12 @@ pub fn load_color(look: &Look, load: &Load) -> Color {
         Some(to) => dropoff_color(look, to),
         None => look.palette.tones(Family::Sand).face,
     }
+}
+
+/// The trailer a semi carries a load in, by the pickup it came from, the same
+/// for every load of that pickup.
+pub fn freight(load: &Load) -> Freight {
+    Freight::ALL[(load.from.number.max(1) as usize - 1) % Freight::ALL.len()]
 }
 
 /// Size of a crate waiting in a yard, and of a drop-off's own on its marker,

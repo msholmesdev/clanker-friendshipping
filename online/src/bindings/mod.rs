@@ -17,16 +17,21 @@ pub mod dock_table;
 pub mod dock_type;
 pub mod drive_reducer;
 pub mod join_reducer;
+pub mod owner_type;
 pub mod pick_up_reducer;
 pub mod player_table;
 pub mod player_type;
 pub mod point_type;
 pub mod pose_table;
 pub mod pose_type;
+pub mod set_vehicle_reducer;
 pub mod site_type;
 pub mod tick_timer_type;
 pub mod truck_table;
 pub mod truck_type;
+pub mod trust_reducer;
+pub mod trusted_type;
+pub mod vehicle_type;
 
 pub use bank_table::*;
 pub use bank_type::Bank;
@@ -39,16 +44,21 @@ pub use dock_table::*;
 pub use dock_type::Dock;
 pub use drive_reducer::drive;
 pub use join_reducer::join;
+pub use owner_type::Owner;
 pub use pick_up_reducer::pick_up;
 pub use player_table::*;
 pub use player_type::Player;
 pub use point_type::Point;
 pub use pose_table::*;
 pub use pose_type::Pose;
+pub use set_vehicle_reducer::set_vehicle;
 pub use site_type::Site;
 pub use tick_timer_type::TickTimer;
 pub use truck_table::*;
 pub use truck_type::Truck;
+pub use trust_reducer::trust;
+pub use trusted_type::Trusted;
+pub use vehicle_type::Vehicle;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -77,6 +87,13 @@ pub enum Reducer {
     PickUp {
         number: u32,
     },
+    SetVehicle {
+        vehicle: Vehicle,
+    },
+    Trust {
+        issuer: String,
+        audience: String,
+    },
 }
 
 impl __sdk::InModule for Reducer {
@@ -91,6 +108,8 @@ impl __sdk::Reducer for Reducer {
             Reducer::Drive { .. } => "drive",
             Reducer::Join { .. } => "join",
             Reducer::PickUp { .. } => "pick_up",
+            Reducer::SetVehicle { .. } => "set_vehicle",
+            Reducer::Trust { .. } => "trust",
             _ => unreachable!(),
         }
     }
@@ -124,6 +143,17 @@ impl __sdk::Reducer for Reducer {
             Reducer::PickUp { number } => __sats::bsatn::to_vec(&pick_up_reducer::PickUpArgs {
                 number: number.clone(),
             }),
+            Reducer::SetVehicle { vehicle } => {
+                __sats::bsatn::to_vec(&set_vehicle_reducer::SetVehicleArgs {
+                    vehicle: vehicle.clone(),
+                })
+            }
+            Reducer::Trust { issuer, audience } => {
+                __sats::bsatn::to_vec(&trust_reducer::TrustArgs {
+                    issuer: issuer.clone(),
+                    audience: audience.clone(),
+                })
+            }
             _ => unreachable!(),
         }
     }

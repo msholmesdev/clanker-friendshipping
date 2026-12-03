@@ -1,7 +1,8 @@
 # Builds the game for Windows, Linux and the browser, and on a tag v* attaches
-# the three zips to a GitHub release (A99 of the engine). Run it by hand from the
-# Actions tab to get the zips as artifacts without a release. macOS was left out
-# on 2026-11-29 to save Actions minutes; it is one matrix line to restore,
+# the three zips to a GitHub release (A99 of the engine), with release.json, the
+# tag and each zip's SHA-256, which a launcher reads (A102). Run it by hand from
+# the Actions tab to get the zips as artifacts without a release. macOS was left
+# out on 2026-11-29 to save Actions minutes; it is one matrix line to restore,
 # `{ os: macos-latest, what: native }`.
 #
 # The engine is checked out beside the game at the commit Cargo.toml pins in
@@ -82,9 +83,26 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # What a launcher reads to know the newest build (A102 of the engine), at
+      # releases/latest/download/release.json, with no call to GitHub's API.
+      - name: release.json, the tag and the SHA-256 of each zip
+        working-directory: dist
+        run: |
+          {
+            printf '{\n  "tag": "%s",\n  "files": [' "$GITHUB_REF_NAME"
+            comma=""
+            for zip in *.zip; do
+              hash=$(sha256sum "$zip" | cut -d ' ' -f 1)
+              printf '%s\n    { "name": "%s", "sha256": "%s" }' "$comma" "$zip" "$hash"
+              comma=","
+            done
+            printf '\n  ]\n}\n'
+          } > release.json
+          cat release.json
+
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/*.zip
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/release.json
           --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

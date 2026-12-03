@@ -7,8 +7,10 @@
 //! name, and is given its truck. From then on, a call of [`Client::sync`]
 //! each display frame reads the server's rows into the world, and
 //! [`Client::send`] sends the truck's pose every `send_every` seconds and
-//! the world's asks to load and unload. Nothing waits: `frame_tick` reads
-//! what the server sent since the last call.
+//! the world's asks to load and unload, and the vehicle the player drives
+//! whenever the server's row of their truck says another, as on joining and
+//! after key 5 changes it (`Event::VehicleChanged`). Nothing waits:
+//! `frame_tick` reads what the server sent since the last call.
 //!
 //! The client is not part of the game's deterministic state, so it reads the
 //! clock; the game's lints that forbid that are lifted in this crate alone.
@@ -19,7 +21,6 @@
 #[rustfmt::skip]
 pub mod bindings;
 
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -27,12 +28,13 @@ use engine::prelude::*;
 use friendshipping::city::SiteId;
 use friendshipping::goods::{GoodsKind, Load};
 use friendshipping::online::{Ask, Pose, Shared, cab_of};
+use friendshipping::truck::Vehicle;
 use friendshipping::{Event, World};
 use spacetimedb_sdk::{DbContext, Identity, Table};
 
 use bindings::{
     BankTableAccess, DbConnection, DockTableAccess, PlayerTableAccess, PoseTableAccess, TruckTableAccess, deliver, drive, join,
-    pick_up,
+    pick_up, set_vehicle,
 };
 
 /// The server and database `cargo online` plays on unless told otherwise:
@@ -50,7 +52,6 @@ const NOTICE_FOR: Duration = Duration::from_secs(3);
 #[derive(Default)]
 struct Inbox {
     identity: Option<Identity>,
-    token: Option<String>,
     applied: bool,
     joined: Option<Result<(), String>>,
     refusals: Vec<String>,
@@ -73,33 +74,26 @@ pub struct Client {
     /// handed to the world once.
     seen: Vec<(u32, i64)>,
     last_sent: Option<(Instant, Pose)>,
+    /// The vehicle last sent and when, so it is not sent again each frame
+    /// while the server's answer is on its way.
+    vehicle_sent: Option<(Instant, Vehicle)>,
     notice: Option<(String, Instant)>,
     send_every: Duration,
 }
 
-/// Where a client keeps its token, which is who it is to the server: the
-/// same token is the same player, with the same truck.
-pub fn token_file(out: &Path, name: &str) -> PathBuf {
-    out.join(format!("{}.token", name.to_ascii_lowercase()))
-}
-
 impl Client {
-    /// Connects to `database` on the server at `uri`, joins under `name`,
-    /// and waits for its truck. The token in `token`, if there is one, is
-    /// who it was the last time; the token the server gives is written there.
-    pub fn connect(uri: &str, database: &str, name: &str, token: Option<&Path>) -> Result<Client, String> {
+    /// Connects to `database` on the server at `uri`, signed in with `token`,
+    /// the player's ID token, joins under `name`, and waits for its truck.
+    /// The token is who the player is: the same sign-in is the same truck,
+    /// on any machine.
+    pub fn connect(uri: &str, database: &str, token: &str, name: &str) -> Result<Client, String> {
         let inbox = Arc::new(Mutex::new(Inbox::default()));
-        let saved = token.and_then(|path| std::fs::read_to_string(path).ok()).map(|token| token.trim().to_string());
         let (on_connect, on_error, on_lost) = (inbox.clone(), inbox.clone(), inbox.clone());
         let conn = DbConnection::builder()
             .with_uri(uri)
             .with_database_name(database)
-            .with_token(saved)
-            .on_connect(move |_, identity, token| {
-                let mut inbox = lock(&on_connect);
-                inbox.identity = Some(identity);
-                inbox.token = Some(token.to_string());
-            })
+            .with_token(Some(token))
+            .on_connect(move |_, identity, _| lock(&on_connect).identity = Some(identity))
             .on_connect_error(move |_, error| lock(&on_error).lost = Some(format!("cannot connect: {error}")))
             .on_disconnect(move |_, error| {
                 let why = error.map_or("the server closed the connection".to_string(), |error| error.to_string());
@@ -107,13 +101,13 @@ impl Client {
             })
             .build()
             .map_err(|error| format!("cannot connect to {uri}: {error}"))?;
-        let identity = wait(&conn, &inbox, "connecting", |inbox| inbox.identity)?;
-        if let (Some(path), Some(token)) = (token, lock(&inbox).token.clone()) {
-            if let Some(folder) = path.parent() {
-                let _ = std::fs::create_dir_all(folder);
-            }
-            std::fs::write(path, token).map_err(|error| format!("cannot write {}: {error}", path.display()))?;
-        }
+        // A module that refuses a token closes the connection before it says
+        // who the client is, and the client is told nothing more (A125).
+        let identity = wait(&conn, &inbox, "connecting", |inbox| inbox.identity).map_err(|why| {
+            format!(
+                "{database} on {uri} did not admit this sign-in ({why}).                  It admits a player signed in with the engine's account, or the test issuer once its owner trusts it;                  `spacetime logs {database}` says why"
+            )
+        })?;
         let applied = inbox.clone();
         conn.subscription_builder()
             .on_applied(move |_| lock(&applied).applied = true)
@@ -142,6 +136,7 @@ impl Client {
             name: player.name,
             seen: Vec::new(),
             last_sent: None,
+            vehicle_sent: None,
             notice: None,
             send_every,
         })
@@ -150,6 +145,11 @@ impl Client {
     /// The pose the server holds of this client's truck.
     pub fn my_pose(&self) -> Option<Pose> {
         self.conn.db.pose().truck().find(&self.me).map(|row| pose(&row))
+    }
+
+    /// The vehicle the server holds of this client's truck.
+    pub fn my_vehicle(&self) -> Option<Vehicle> {
+        self.conn.db.truck().id().find(&self.me).map(|truck| vehicle(&truck.vehicle))
     }
 
     /// Why the connection is gone, if it is.
@@ -186,7 +186,8 @@ impl Client {
             }
         }
         for truck in trucks.iter().filter(|truck| truck.id != self.me) {
-            world.set_remote(truck.id, &truck.name, cab_of(truck.id), truck.bot, truck.cargo.as_ref().map(load));
+            let cargo = truck.cargo.as_ref().map(load);
+            world.set_remote(truck.id, &truck.name, cab_of(truck.id), vehicle(&truck.vehicle), truck.bot, cargo);
             let Some(row) = db.pose().truck().find(&truck.id) else { continue };
             let at = row.at.to_micros_since_unix_epoch();
             match self.seen.iter_mut().find(|(id, _)| *id == truck.id) {
@@ -230,9 +231,18 @@ impl Client {
     }
 
     /// Sends the truck's pose, if `send_every` has passed and it moved or a
-    /// second has, and the world's asks.
+    /// second has, the world's asks, and its vehicle if the server has
+    /// another.
     pub fn send(&mut self, world: &mut World) {
         let now = Instant::now();
+        let mine = world.truck.rig.vehicle();
+        let held = self.conn.db.truck().id().find(&self.me).map(|truck| vehicle(&truck.vehicle));
+        let waiting = self.vehicle_sent.is_some_and(|(at, sent)| sent == mine && now.duration_since(at) < Duration::from_secs(1));
+        if held.is_some_and(|held| held != mine) && !waiting {
+            let report = self.report();
+            let _ = self.conn.reducers.set_vehicle_then(row_vehicle(mine), report);
+            self.vehicle_sent = Some((now, mine));
+        }
         let pose = Pose::of(&world.truck);
         let asks = world.take_asks();
         // An ask goes after a pose of now: the server checks the truck is in
@@ -296,6 +306,88 @@ impl Client {
     }
 }
 
+/// The player's name as the hub has it, on the hub of `server`: the name
+/// they chose, or their friend code while they have none. None when the hub
+/// has no row of them; Err when it was not reached.
+pub fn hub_name(server: &str, token: &str) -> Result<Option<String>, String> {
+    let me = net::hub_me(server, net::HUB_DATABASE, token)?;
+    Ok(me.map(|me| if me.name.trim().is_empty() { me.code } else { me.name }))
+}
+
+/// The hub every game's players share (A125), as this game uses it: it says
+/// to the player's friends that they are in this game, and on which database.
+pub struct HubLink {
+    hub: net::SpacetimeHub,
+    presence: net::Presence,
+    said: bool,
+    /// Why the hub is not open, once it has failed or refused.
+    pub trouble: Option<String>,
+}
+
+impl HubLink {
+    /// Starts connecting to the hub on `server` with `token`, to say the
+    /// player is in `database` of this game.
+    pub fn open(server: &str, token: &str, database: &str) -> HubLink {
+        HubLink {
+            hub: net::SpacetimeHub::open(server, net::HUB_DATABASE, token),
+            presence: net::Presence {
+                game: <World as Game>::NAME.to_string(),
+                database: database.to_string(),
+                match_id: None,
+                build: String::new(),
+            },
+            said: false,
+            trouble: None,
+        }
+    }
+
+    /// One display frame: reads the hub, and says where the player is once it
+    /// is open. Gives how many of its calls the hub has taken since the last
+    /// poll: the presence, then any name.
+    pub fn poll(&mut self, elapsed: Duration) -> u32 {
+        use net::Hub;
+        self.hub.poll(elapsed);
+        match self.hub.state() {
+            net::HubState::Open(_) if !self.said => {
+                self.hub.set_presence(&self.presence);
+                self.said = true;
+            }
+            net::HubState::Failed(why) | net::HubState::Refused(why) => self.trouble = Some(why),
+            _ => {}
+        }
+        let mut taken = 0;
+        while let Some(answer) = self.hub.take_answer() {
+            match answer {
+                Ok(()) => taken += 1,
+                Err(why) => self.trouble = Some(why),
+            }
+        }
+        taken
+    }
+
+    /// The hub's view of the player while it is open: their name and code.
+    pub fn me(&self) -> Option<net::HubMe> {
+        use net::Hub;
+        match self.hub.state() {
+            net::HubState::Open(view) => Some(view.me),
+            _ => None,
+        }
+    }
+
+    /// Sets the player's name in the hub, for every game: for a check.
+    pub fn set_name(&mut self, name: &str) {
+        use net::Hub;
+        self.hub.set_name(name);
+    }
+
+    /// Says the player is in no game, as they leave.
+    pub fn leave(&mut self) {
+        use net::Hub;
+        self.hub.set_presence(&net::Presence::default());
+        self.hub.poll(Duration::ZERO);
+    }
+}
+
 /// Reads the connection until `ready` gives something, or [`PATIENCE`] runs
 /// out or the connection is lost.
 fn wait<T>(conn: &DbConnection, inbox: &Arc<Mutex<Inbox>>, what: &str, mut ready: impl FnMut(&Inbox) -> Option<T>) -> Result<T, String> {
@@ -322,6 +414,20 @@ fn pose(row: &bindings::Pose) -> Pose {
         pos: vec2(row.x, row.y),
         heading: row.heading,
         velocity: vec2(row.vx, row.vy),
+    }
+}
+
+fn vehicle(row: &bindings::Vehicle) -> Vehicle {
+    match row {
+        bindings::Vehicle::Truck => Vehicle::Truck,
+        bindings::Vehicle::Semi => Vehicle::Semi,
+    }
+}
+
+fn row_vehicle(vehicle: Vehicle) -> bindings::Vehicle {
+    match vehicle {
+        Vehicle::Truck => bindings::Vehicle::Truck,
+        Vehicle::Semi => bindings::Vehicle::Semi,
     }
 }
 

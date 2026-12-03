@@ -5,6 +5,7 @@
 use super::cargo_type::Cargo;
 use super::site_type::Site;
 use super::truck_type::Truck;
+use super::vehicle_type::Vehicle;
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
 /// Table handle for the table `truck`.

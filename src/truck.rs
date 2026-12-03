@@ -4,8 +4,11 @@
 //! bot will all drive by the same rules. The engine's kart toy is the model it
 //! started from.
 //!
-//! The truck is rigid, cab and trailer one box of 60 by 22: a trailer that
-//! bends at the hitch is a later step.
+//! A player drives one of two vehicles, each rigid, one box: the truck, cab
+//! and trailer of 60 by 22, or the semi of the owner's sprite sheet, 112 by 28
+//! with its trailer and 43 by 24 without, the bobtail. Which of the three a
+//! truck is, its [`Rig`], gives its box and its table of `tuning.toml`. A
+//! trailer that bends at the hitch is a later step.
 
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
@@ -14,10 +17,84 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::collide::{TurnedBox, way_out, way_out_of_box};
-use crate::look::{TRUCK_LENGTH, TRUCK_WIDTH};
+use crate::look::{BOBTAIL_LENGTH, BOBTAIL_WIDTH, SEMI_LENGTH, SEMI_WIDTH, TRUCK_LENGTH, TRUCK_WIDTH};
 
-/// Half a truck's length and width.
+/// Half the small truck's length and width.
 pub const HALF: Vec2 = vec2(TRUCK_LENGTH / 2.0, TRUCK_WIDTH / 2.0);
+
+/// Half the semi's length and width with its trailer, and without it.
+pub const SEMI_HALF: Vec2 = vec2(SEMI_LENGTH / 2.0, SEMI_WIDTH / 2.0);
+pub const BOBTAIL_HALF: Vec2 = vec2(BOBTAIL_LENGTH / 2.0, BOBTAIL_WIDTH / 2.0);
+
+/// What a player drives, the `vehicle` that `tuning.toml` starts with and the
+/// key 5 changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Vehicle {
+    /// Cab and trailer of 60 by 22.
+    #[default]
+    Truck,
+    /// A tractor that takes a trailer for a load and drops it with the load.
+    Semi,
+}
+
+impl Vehicle {
+    pub fn other(self) -> Vehicle {
+        match self {
+            Vehicle::Truck => Vehicle::Semi,
+            Vehicle::Semi => Vehicle::Truck,
+        }
+    }
+}
+
+/// Which box a truck is and which table of `tuning.toml` drives it: the
+/// small truck, the semi with its trailer, or the semi's tractor alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rig {
+    #[default]
+    Truck,
+    Semi,
+    Bobtail,
+}
+
+impl Rig {
+    /// The rig of `vehicle`, with a load on it or without.
+    pub fn of(vehicle: Vehicle, loaded: bool) -> Rig {
+        match (vehicle, loaded) {
+            (Vehicle::Truck, _) => Rig::Truck,
+            (Vehicle::Semi, true) => Rig::Semi,
+            (Vehicle::Semi, false) => Rig::Bobtail,
+        }
+    }
+
+    pub fn vehicle(self) -> Vehicle {
+        match self {
+            Rig::Truck => Vehicle::Truck,
+            Rig::Semi | Rig::Bobtail => Vehicle::Semi,
+        }
+    }
+
+    /// Half its length and width.
+    pub fn half(self) -> Vec2 {
+        match self {
+            Rig::Truck => HALF,
+            Rig::Semi => SEMI_HALF,
+            Rig::Bobtail => BOBTAIL_HALF,
+        }
+    }
+
+    /// Its rear wheels, from its middle: how far back, and how far out to
+    /// either side. Skid marks are drawn from them.
+    pub fn rear_wheels(self) -> Vec2 {
+        match self {
+            Rig::Truck => REAR_WHEELS,
+            // The trailer's three axles, and the tractor's two.
+            Rig::Semi => vec2(-45.0, 13.0),
+            Rig::Bobtail => vec2(-14.0, 12.0),
+        }
+    }
+}
 
 /// How far past a solid's edge a truck is put when it is pushed out, so that it
 /// no longer touches it after the sums are rounded.
@@ -31,15 +108,16 @@ pub const PASSES: usize = 4;
 /// throttle then drives on where the brake would have braked.
 pub const STILL: f32 = 1.0;
 
-/// The rear wheels, from the truck's middle: how far back, and how far out to
-/// either side. Skid marks are drawn from them.
+/// The small truck's rear wheels, from its middle: how far back, and how far
+/// out to either side.
 pub const REAR_WHEELS: Vec2 = vec2(-20.0, 9.0);
 
 /// The most skid marks kept, each a step of both rear wheels: eight seconds of
 /// sliding. The oldest goes first.
 pub const MAX_SKIDS: usize = 480;
 
-/// The numbers of how a truck drives, the `[truck]` table of `tuning.toml`.
+/// The numbers of how a truck drives, a table of `tuning.toml` for each
+/// [`Rig`]: `[truck]`, `[semi]` and `[bobtail]`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TruckTuning {
@@ -81,23 +159,47 @@ pub struct TruckTuning {
     pub skid_speed: f32,
 }
 
-/// A truck: where its middle is, how it moves, and the way it faces, in radians
-/// clockwise on screen from facing right, kept from −π to π.
+/// A truck: where its middle is, how it moves, the way it faces, in radians
+/// clockwise on screen from facing right, kept from −π to π, and its rig.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Truck {
     pub pos: Vec2,
     pub velocity: Vec2,
     pub heading: f32,
+    #[serde(default)]
+    pub rig: Rig,
 }
 
 impl Truck {
-    /// A truck that stands still.
+    /// A small truck that stands still.
     pub fn parked(pos: Vec2, heading: f32) -> Truck {
+        Truck::parked_as(Rig::Truck, pos, heading)
+    }
+
+    /// A truck of `rig` that stands still.
+    pub fn parked_as(rig: Rig, pos: Vec2, heading: f32) -> Truck {
         Truck {
             pos,
             velocity: Vec2::ZERO,
             heading: wrapped(heading),
+            rig,
         }
+    }
+
+    /// The same truck as `rig`, its nose where it was: a semi's trailer is
+    /// hooked on behind its tractor, or left there.
+    pub fn rigged(&self, rig: Rig) -> Truck {
+        let back = self.rig.half().x - rig.half().x;
+        Truck {
+            pos: self.pos + self.forward() * back,
+            rig,
+            ..*self
+        }
+    }
+
+    /// Half its length and width.
+    pub fn half(&self) -> Vec2 {
+        self.rig.half()
     }
 
     /// The way it faces, as a vector of length 1.
@@ -123,7 +225,7 @@ impl Truck {
     pub fn body(&self) -> TurnedBox {
         TurnedBox {
             middle: self.pos,
-            half: HALF,
+            half: self.half(),
             heading: self.heading,
         }
     }
@@ -131,8 +233,9 @@ impl Truck {
     /// Where its rear wheels touch the ground, left then right.
     pub fn rear_wheels(&self) -> [Vec2; 2] {
         let (forward, side) = (self.forward(), self.forward().perpendicular());
-        let back = self.pos + forward * REAR_WHEELS.x;
-        [back - side * REAR_WHEELS.y, back + side * REAR_WHEELS.y]
+        let wheels = self.rig.rear_wheels();
+        let back = self.pos + forward * wheels.x;
+        [back - side * wheels.y, back + side * wheels.y]
     }
 
     /// Whether its box overlaps a solid.

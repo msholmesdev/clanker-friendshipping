@@ -68,6 +68,7 @@ fn street_frame(style: Style, load: u32) -> DrawList {
         style,
         palette: tuning.palettes.get(PaletteName::DesertNoon),
         goods: &tuning.goods,
+        semi: &tuning.semi_colors,
     };
     let mut list = DrawList::new();
     list.clear(look.palette.road);
@@ -210,6 +211,7 @@ fn the_time_each_part_of_the_street_takes() {
             style,
             palette,
             goods: &tuning.goods,
+            semi: &tuning.semi_colors,
         };
         let part = |name: &str, draw: &dyn Fn(&mut DrawList)| {
             let mut list = DrawList::new();

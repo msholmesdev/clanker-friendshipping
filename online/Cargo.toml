@@ -7,12 +7,12 @@ publish = false
 # Online play on the SpacetimeDB server of `server/`: the client that joins it,
 # `cargo online`, and a check of two headless clients, `cargo online-check`.
 # It is the only crate of the game that names the SpacetimeDB SDK; the game
-# itself knows only the plain data of `friendshipping::online`. It runs on the
+# itself knows only the plain data of `friendshipping::online`. A player signs
+# in with the engine's one sign-in (A125), and their name is the hub's. It runs on the
 # desktop: a browser client needs the engine's window to take data from
 # outside the game, which it cannot yet (see docs/design.md).
 [lib]
 doctest = false
-test = false
 
 [[bin]]
 name = "online"
@@ -27,7 +27,11 @@ test = false
 [dependencies]
 friendshipping.workspace = true
 engine.workspace = true
-play.workspace = true
+# `net` for the player's one sign-in of every game, `play::AccountSignIn`.
+play = { workspace = true, features = ["net"] }
+# The hub's name and presence, the sign-in's token endpoint, and the engine's
+# test issuer, which signs made-up players in for a server on this machine.
+net = { workspace = true, features = ["spacetime", "account", "test-issuer"] }
 spacetimedb-sdk.workspace = true
 
 [lints]

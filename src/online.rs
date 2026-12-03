@@ -23,7 +23,7 @@ use crate::goods::{self, Load, Paid};
 use crate::look::{Look, grow};
 use crate::palette::Family;
 use crate::traffic::Traffic;
-use crate::truck::{Skids, Truck};
+use crate::truck::{Rig, Skids, Truck, Vehicle};
 use crate::{Event, World, label, label_height, label_width};
 
 /// How online play goes, the `[online]` table of `tuning.toml`. The server
@@ -87,6 +87,8 @@ pub struct Remote {
     pub id: u32,
     pub name: String,
     pub cab: Family,
+    /// What it is: a semi is drawn with its trailer while it has a load.
+    pub vehicle: Vehicle,
     /// Whether a bot drives it now.
     pub bot: bool,
     pub cargo: Option<Load>,
@@ -95,6 +97,14 @@ pub struct Remote {
     pub age: f32,
     /// Where it is drawn: led on from its pose and eased toward that.
     pub shown: Pose,
+}
+
+impl Remote {
+    /// The box it is drawn as: a semi with its trailer while it has a load,
+    /// and the bobtail while it has none.
+    pub fn rig(&self) -> Rig {
+        Rig::of(self.vehicle, self.cargo.is_some())
+    }
 }
 
 /// What a client asks the server to do with its truck in a yard.
@@ -166,7 +176,8 @@ impl World {
 
     /// Puts the truck at `pose`, at once: the view and the cars go with it.
     pub fn place_truck(&mut self, pose: Pose) {
-        self.truck = Truck::parked(pose.pos, pose.heading);
+        let rig = Rig::of(self.truck.rig.vehicle(), self.goods.cargo.is_some());
+        self.truck = Truck::parked_as(rig, pose.pos, pose.heading);
         self.truck.velocity = pose.velocity;
         self.autosteer = None;
         self.skids = Skids::default();
@@ -178,7 +189,7 @@ impl World {
     }
 
     /// Another truck, new or changed, but for its pose.
-    pub fn set_remote(&mut self, id: u32, name: &str, cab: Family, bot: bool, cargo: Option<Load>) {
+    pub fn set_remote(&mut self, id: u32, name: &str, cab: Family, vehicle: Vehicle, bot: bool, cargo: Option<Load>) {
         let Some(online) = &mut self.online else { return };
         if id == online.me {
             return;
@@ -187,6 +198,7 @@ impl World {
             Some(remote) => {
                 remote.name = name.to_string();
                 remote.cab = cab;
+                remote.vehicle = vehicle;
                 remote.bot = bot;
                 remote.cargo = cargo;
             }
@@ -200,6 +212,7 @@ impl World {
                     id,
                     name: name.to_string(),
                     cab,
+                    vehicle,
                     bot,
                     cargo,
                     pose,
@@ -287,6 +300,7 @@ impl World {
             });
             next = next.or_else(|| self.next_after_delivery(site));
         }
+        self.fit_rig();
         if next.is_some() && next != self.target {
             self.target = next;
             events.push(Event::TargetChanged { target: next });
@@ -353,7 +367,7 @@ impl World {
         }
         match (site.kind, self.goods.cargo) {
             (SiteKind::Pickup, None) => {
-                let waiting = self.goods.dock(site).is_some_and(|dock| dock.load.is_some());
+                let waiting = self.goods.dock(site).is_some_and(|dock| dock.load.is_some()) && self.trailer_fits();
                 waiting.then_some(Ask::PickUp { site })
             }
             (SiteKind::Dropoff, Some(load)) => load.goes_to(site).then_some(Ask::Deliver { site }),
@@ -387,8 +401,8 @@ impl World {
         let Some(remote) = self.online.as_ref().and_then(|online| online.others.get(at)) else {
             return;
         };
-        let stripe = remote.cargo.map(|load| goods::load_color(look, &load));
-        look.truck(d, remote.shown.pos, remote.shown.heading, remote.cab, stripe, REMOTE_IDS + remote.id);
+        let load = remote.cargo.map(|load| (goods::freight(&load), goods::load_color(look, &load)));
+        look.rig(d, remote.rig(), remote.shown.pos, remote.shown.heading, remote.cab, load, REMOTE_IDS + remote.id);
     }
 
     pub(crate) fn draw_names(&self, d: &mut DrawList, look: &Look) {

@@ -50,6 +50,10 @@ pub struct Palette {
     pub pickup: Color,
     pub dropoff: Color,
     pub trailer: Color,
+    /// A semi's tank, and the darker end of a trailer: its rear doors, a
+    /// tank's walkway and hatches.
+    pub trailer_shade: Color,
+    pub trailer_deep: Color,
     pub window: Color,
     /// Labels, and the glass of a windshield.
     pub ink: Color,
@@ -57,6 +61,16 @@ pub struct Palette {
     pub ink_text: Color,
     /// A shadow on the ground: translucent, `#rrggbbaa`.
     pub shadow: Color,
+}
+
+impl Family {
+    pub const ALL: [Family; 4] = [Family::Terracotta, Family::Sand, Family::Teal, Family::Lilac];
+
+    /// The family after this one, round again after the last.
+    pub fn next(self) -> Family {
+        let at = Family::ALL.iter().position(|&family| family == self).unwrap_or(0);
+        Family::ALL[(at + 1) % Family::ALL.len()]
+    }
 }
 
 impl Palette {

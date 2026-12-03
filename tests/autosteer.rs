@@ -8,7 +8,7 @@ mod common;
 
 use engine::prelude::*;
 use friendshipping::city::{CELL, City, SiteId, SiteKind};
-use friendshipping::truck::Truck;
+use friendshipping::truck::{Rig, Truck};
 use friendshipping::{Event, Tuning, World};
 
 /// What a drive came to.
@@ -52,6 +52,23 @@ fn bound(cells: u32) -> u32 {
 
 #[test]
 fn the_auto_steer_drives_from_every_pickup_to_every_drop_off() {
+    drive_every_route(Rig::Truck);
+}
+
+#[test]
+fn the_auto_steer_drives_a_loaded_semi_from_every_pickup_to_every_drop_off() {
+    drive_every_route(Rig::Semi);
+}
+
+#[test]
+fn the_auto_steer_drives_a_bobtail_from_every_pickup_to_every_drop_off() {
+    drive_every_route(Rig::Bobtail);
+}
+
+/// Drives a truck of `rig` from the middle of every pickup's yard to every
+/// drop-off, a semi with a load on and a bobtail without, and fails on any it
+/// does not reach in time.
+fn drive_every_route(rig: Rig) {
     let city = City::load();
     let ids = city.site_ids();
     let mut report = Vec::new();
@@ -63,7 +80,7 @@ fn the_auto_steer_drives_from_every_pickup_to_every_drop_off() {
             // Parked in the middle of the yard, facing east whichever way out
             // the yard opens, as a truck that has just loaded might.
             let yard = city.site(from).expect("a site").yard;
-            world.truck = Truck::parked(yard.center(), 0.0);
+            world.truck = Truck::parked_as(rig, yard.center(), 0.0);
             world.camera = world.camera_target();
             world.target = Some(to);
             // No traffic, so the bound is the driver's alone: `tests/traffic.rs`
@@ -73,6 +90,9 @@ fn the_auto_steer_drives_from_every_pickup_to_every_drop_off() {
             // Nothing waits at the docks, so the truck takes no load and the
             // GPS stays on `to`.
             for dock in &mut world.goods.docks {
+                if rig == Rig::Semi && world.goods.cargo.is_none() {
+                    world.goods.cargo = dock.load;
+                }
                 dock.load = None;
                 dock.restock = u32::MAX;
             }
