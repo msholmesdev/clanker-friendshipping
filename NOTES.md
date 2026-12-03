@@ -11,9 +11,12 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+
 ## Interface
 
 ## Fixes
+
+- Cars no longer pile onto each other round the truck at a crossing.
 
 # v0.1 · 2026-12-03
 

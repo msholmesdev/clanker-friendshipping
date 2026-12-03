@@ -2,7 +2,8 @@
 //! of an avenue, plan trips that turn only where they must, stop short of the
 //! truck and of the car ahead, go on when the way clears, never drive into
 //! the truck, and the truck bumps off them. In the city, over minutes, every
-//! car stays on the road and gets where it goes, and the auto-steer drives
+//! car stays on the road and gets where it goes, round the truck across a
+//! crossing they never pile onto each other, and the auto-steer drives
 //! through them.
 
 use std::collections::BTreeMap;
@@ -11,6 +12,7 @@ mod common;
 
 use engine::prelude::*;
 use friendshipping::city::{CELL, City, SiteId};
+use friendshipping::collide::way_out_of_box;
 use friendshipping::traffic::{self, CAR_HALF, Dir, Spot};
 use friendshipping::truck::{HALF, Truck};
 use friendshipping::{Event, Tuning, World};
@@ -347,4 +349,56 @@ fn a_car_off_the_road_or_inside_the_truck_fails_the_check() {
     world.traffic.cars[at].pos = world.truck.pos;
     let error = world.check_invariants().expect_err("a car in the truck");
     assert!(error.contains("inside the truck"), "{error}");
+}
+
+/// How far the two cars that are farthest into each other are, and their ids.
+fn deepest_overlap(world: &World) -> (f32, u32, u32) {
+    let cars = &world.traffic.cars;
+    let mut deepest = (0.0, 0, 0);
+    for (at, car) in cars.iter().enumerate() {
+        for other in &cars[at + 1..] {
+            if let Some(out) = way_out_of_box(&car.body(), &other.body())
+                && out.length() > deepest.0
+            {
+                deepest = (out.length(), car.id, other.id);
+            }
+        }
+    }
+    deepest
+}
+
+#[test]
+fn round_the_truck_stopped_in_a_crossing_the_cars_wait_and_never_pile_onto_each_other() {
+    // The first three crossings of the city near where the truck starts, each
+    // with the truck standing across it at an angle for a minute: cars come
+    // from every side, queue for it and cross in front of each other.
+    let start = World::new(1, Tuning::default());
+    let (col, row) = ((start.truck.pos.x / CELL) as i64, (start.truck.pos.y / CELL) as i64);
+    let city = &start.city;
+    let crossings: Vec<Spot> = (row - 12..row + 12)
+        .flat_map(|r| (col - 12..col + 12).map(move |c| (c, r)))
+        .filter(|&(c, r)| [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)].iter().all(|&(dc, dr)| city.is_road(c + dc, r + dr)))
+        .take(3)
+        .collect();
+    assert_eq!(crossings.len(), 3);
+    for (seed, &crossing) in crossings.iter().enumerate() {
+        let mut world = World::new(seed as u64 + 1, Tuning::default());
+        world.truck = Truck::parked(middle_of(crossing), 0.6);
+        world.camera = world.camera_target();
+        let (mut deepest, mut waited) = ((0.0, 0, 0), 0);
+        for step in 1..=60 * 60 {
+            world.step(&Input::NONE, &mut Vec::new());
+            if let Err(error) = world.check_invariants() {
+                panic!("crossing {crossing:?}, after step {step}: {error}");
+            }
+            let now = deepest_overlap(&world);
+            if now.0 > deepest.0 {
+                deepest = now;
+            }
+            waited = waited.max(world.traffic.cars.iter().filter(|car| car.for_truck && car.speed < 1.0).count());
+        }
+        assert!(waited >= 2, "crossing {crossing:?}: {waited} cars waited for the truck at once");
+        // A touch where a rear swings round a bend, never one car on another.
+        assert!(deepest.0 < 3.5, "crossing {crossing:?}: car {} is {} pixels into car {}", deepest.1, deepest.0, deepest.2);
+    }
 }

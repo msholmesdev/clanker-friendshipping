@@ -126,7 +126,6 @@ accel = 110.0             # pixels per second squared, speeding up
 brake = 320.0             # pixels per second squared, braking
 lateral = 300.0           # pixels per second squared across the way round a bend: how slow a corner is
 gap = 10.0                # pixels between a car's nose and what is ahead when it stops
-patience = 3.0            # seconds a car waits behind a car stuck for no reason before it goes through
 trip_min = 8              # the fewest cells, as the crow flies, a trip goes
 trip_max = 30             # and the most
 

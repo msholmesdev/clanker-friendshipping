@@ -18,11 +18,11 @@
 //! round it. A car that is itself in the truck's way, and does not face it,
 //! drives on out of it instead, and the auto-steer waits for it, so the two
 //! never wait for each other. Where cars wait for each other in a ring, at a
-//! crossing, the lowest id in it goes; where a car at the end of a line of
-//! waiting cars has stood still longer than `patience` for no reason the
-//! line can see, the cars behind go through it for a moment, so traffic
-//! never locks up for good. A car never moves into the truck; the truck
-//! bumps off a car as off a wall.
+//! crossing, one goes first: the lowest id of those that wait only for where
+//! the next car will be, not for where it stands; and where each has the
+//! next car itself on its way, they all go as far as they can. A car never
+//! moves into the truck, nor into a car ahead of it, so they never pile up
+//! on each other; the truck bumps off a car as off a wall.
 //!
 //! Cars live near the truck, within `reach` cells: one that falls farther
 //! behind, out of view, is gone, and a new one comes on a road out of view, so
@@ -51,6 +51,10 @@ const PLANNED: f32 = 6.0 * CELL;
 
 /// Room either side of a car's way, past its half width, that must be clear.
 const ROOM: f32 = 2.0;
+
+/// How far a car may come into one ahead of it, a touch: its corners swing
+/// out round a bend, and two cars that touch never hold each other for good.
+const TOUCH: f32 = 1.0;
 
 /// How much farther short of the truck than `gap` a car stops, so the truck
 /// has room to drive round it.
@@ -106,9 +110,6 @@ pub struct TrafficTuning {
     pub lateral: f32,
     /// Pixels a car keeps between its nose and what is ahead.
     pub gap: f32,
-    /// Seconds a car waits behind a car that stands still for no reason it
-    /// can see, not the truck nor a car that moves, before it goes through.
-    pub patience: f32,
     /// The fewest and most cells, as the crow flies, a trip goes.
     pub trip_min: u32,
     pub trip_max: u32,
@@ -133,10 +134,6 @@ pub struct Car {
     pub dest: Spot,
     pub dir: Dir,
     pub trips: u32,
-    /// Steps it has stood waiting for other cars, and steps left that it goes
-    /// through them.
-    pub waited: u32,
-    pub pushy: u32,
     /// Whether the nearest thing on its way that it slows for is the truck.
     pub for_truck: bool,
 }
@@ -256,8 +253,6 @@ impl Traffic {
             dest: cell,
             dir,
             trips: 0,
-            waited: 0,
-            pushy: 0,
             for_truck: false,
         };
         if plan_next(&mut self.rng, city, &mut car, tuning, None) {
@@ -282,8 +277,6 @@ impl Traffic {
             dest: cell,
             dir,
             trips: 0,
-            waited: 0,
-            pushy: 0,
             for_truck: false,
         };
         if !plan_next(&mut self.rng, city, &mut car, tuning, Some(to)) {
@@ -335,7 +328,6 @@ impl Traffic {
                 None => None,
             }
         };
-        let patience = (tuning.patience / DT) as u32;
         let mut clear = Vec::with_capacity(self.cars.len());
         for (at, car) in self.cars.iter().enumerate() {
             // Follow who waits for whom. Back round to this car is a ring
@@ -348,36 +340,68 @@ impl Traffic {
                 next = next_of(other);
             }
             let ring = next == Some(at);
-            let lowest = (chain.iter()).filter(|&&other| other != TRUCK_NODE).all(|&other| self.cars[other].id >= car.id);
+            // Of a ring of cars alone, the one that goes first, if one does.
+            // Where every car of it has the next one's body on its way, each
+            // goes through it as far as it can without moving into it.
+            let goes = (ring && !chain.contains(&TRUCK_NODE)).then(|| self.goes_first(&chain, &blobs, tuning));
+            let through = goes == Some(None);
             let skip = match chain.get(1) {
                 Some(&TRUCK_NODE) if ring => Some(Owner::Truck),
-                Some(&other) if ring && lowest && !chain.contains(&TRUCK_NODE) => Some(Owner::Car(self.cars[other].id)),
+                Some(&other) if through || goes == Some(Some(at)) => Some(Owner::Car(self.cars[other].id)),
                 _ => None,
             };
-            // A long wait at the end of a line that is not a ring, nor the
-            // truck, nor a car that moves: something odd holds it, and this
-            // car goes through.
-            let last = chain[chain.len() - 1];
-            let stuck_end = last != TRUCK_NODE && self.cars[last].speed < 1.0 && !matches!(stops[last].first(), Some((_, Owner::Truck)));
-            let pushy = car.pushy > 0 || (car.waited > patience && !ring && chain.len() > 1 && stuck_end);
-            let first = (stops[at].iter()).find(|&&(_, owner)| Some(owner) != skip && (owner == Owner::Truck || !pushy));
-            clear.push((first.copied(), pushy && car.pushy == 0));
+            // The car it goes before it still stops for where that car is,
+            // but not where it will be.
+            let mut first: Option<(f32, Owner)> = None;
+            for &(distance, owner) in &stops[at] {
+                let distance = match owner {
+                    _ if skip != Some(owner) => distance,
+                    Owner::Car(_) if !through => match body_ahead(car, &blobs, owner, look_for(car, tuning)) {
+                        Some(distance) => distance,
+                        None => continue,
+                    },
+                    _ => continue,
+                };
+                if first.is_none_or(|(nearest, _)| distance < nearest) {
+                    first = Some((distance, owner));
+                }
+            }
+            clear.push(first);
         }
-        for (car, (clear, push)) in self.cars.iter_mut().zip(clear) {
+        for (at, clear) in clear.into_iter().enumerate() {
             let room = match clear {
                 Some((distance, Owner::Truck)) => Some(distance - TRUCK_ROOM),
                 Some((distance, Owner::Car(_))) => Some(distance),
                 None => None,
             };
-            let held = drive(car, room, truck, tuning);
-            let by_car = matches!(clear, Some((_, Owner::Car(_))));
-            car.for_truck = held || matches!(clear, Some((_, Owner::Truck)));
-            car.pushy = if push { (1.5 / DT) as u32 } else { car.pushy.saturating_sub(1) };
-            car.waited = if car.speed < 1.0 && by_car { car.waited + 1 } else { 0 };
+            // The cars near enough to touch it, where they stand now: the
+            // ones before it in the list have moved this step already.
+            let pos = self.cars[at].pos;
+            let near: Vec<(u32, TurnedBox)> = (self.cars.iter().enumerate())
+                .filter(|&(other, car)| other != at && (car.pos - pos).length() < 3.0 * CAR_HALF.x)
+                .map(|(_, car)| (car.id, car.body()))
+                .collect();
+            let car = &mut self.cars[at];
+            let held = drive(car, room, truck, &near, tuning);
+            car.for_truck = held == Some(Owner::Truck) || matches!(clear, Some((_, Owner::Truck)));
             if car.left() < PLANNED {
                 plan_next(&mut self.rng, city, car, tuning, None);
             }
         }
+    }
+
+    /// Which car of `ring`, cars by their indexes that each wait for the next
+    /// and the last for the first, goes first: the lowest id of those whose
+    /// way the next car only will be on, not where it stands now; none when
+    /// every one has the next car's body on its way.
+    fn goes_first(&self, ring: &[usize], blobs: &[Blob], tuning: &TrafficTuning) -> Option<usize> {
+        let free: Vec<bool> = (0..ring.len())
+            .map(|k| {
+                let (car, next) = (&self.cars[ring[k]], &self.cars[ring[(k + 1) % ring.len()]]);
+                body_ahead(car, blobs, Owner::Car(next.id), look_for(car, tuning)).is_none()
+            })
+            .collect();
+        (0..ring.len()).filter(|&k| free[k]).map(|k| ring[k]).min_by_key(|&at| self.cars[at].id)
     }
 
     /// The round parts of the truck and of each car, which ways are checked
@@ -488,6 +512,18 @@ impl Traffic {
         if ids.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(format!("two cars share an id: {ids:?}"));
         }
+        // A car's rear may swing into one that follows close round a bend,
+        // but never so far that one is on the other.
+        for (at, car) in self.cars.iter().enumerate() {
+            for other in &self.cars[at + 1..] {
+                if (other.pos - car.pos).length() < 2.0 * CAR_HALF.x {
+                    let into = depth(&car.body(), &other.body());
+                    if into > CAR_HALF.y {
+                        return Err(format!("car {} is {into} pixels into car {}", car.id, other.id));
+                    }
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -542,6 +578,13 @@ fn hits_ahead(car: &Car, blobs: &[Blob], look: f32) -> Vec<(f32, Owner)> {
     found
 }
 
+/// How far ahead of `car`'s nose the body of `owner` is on its way, where it
+/// stands rather than where it will soon be, if it is.
+fn body_ahead(car: &Car, blobs: &[Blob], owner: Owner, look: f32) -> Option<f32> {
+    let body: Vec<Blob> = (blobs.iter()).filter(|blob| blob.owner == owner && blob.soon.is_none()).copied().collect();
+    first_hit(&car.path, car.done + CAR_HALF.x, look, CAR_HALF.y + ROOM, &body).map(|(distance, _)| distance)
+}
+
 /// The first of `blobs` within `width` of `path` from `from` pixels along it
 /// for `look` pixels: how far past `from` it is, and whose. Samples the way
 /// every 6 pixels.
@@ -565,8 +608,11 @@ fn first_hit(path: &[Vec2], from: f32, look: f32, width: f32, blobs: &[Blob]) ->
 
 /// Drives a car a step: toward `cruise`, slower for the bends ahead, and
 /// stopped `gap` short of what is `clear` pixels ahead of its nose. It holds
-/// still rather than move into the truck, and then says so.
-fn drive(car: &mut Car, clear: Option<f32>, truck: &TurnedBox, tuning: &TrafficTuning) -> bool {
+/// still rather than move into the truck, or farther into one of the cars
+/// `near` it that is ahead of its middle, and then says which held it. A car
+/// behind is not ahead of it: its rear, which swings out round a bend, may
+/// touch one that follows too close, which keeps clear of it in turn.
+fn drive(car: &mut Car, clear: Option<f32>, truck: &TurnedBox, near: &[(u32, TurnedBox)], tuning: &TrafficTuning) -> Option<Owner> {
     let mut most = tuning.cruise.min(bends_ahead(car, tuning));
     if let Some(clear) = clear {
         most = most.min((2.0 * tuning.brake * (clear - tuning.gap).max(0.0)).sqrt());
@@ -578,19 +624,36 @@ fn drive(car: &mut Car, clear: Option<f32>, truck: &TurnedBox, tuning: &TrafficT
         (car.speed - tuning.brake * 2.0 * DT).max(most)
     };
     let before = (car.pos, car.heading, car.done);
+    let body = car.body();
+    let forward = car.forward();
+    let depths: Vec<Option<f32>> = (near.iter())
+        .map(|(_, other)| ((other.middle - car.pos).dot(forward) > 0.0).then(|| depth(&body, other)))
+        .collect();
     car.done = (car.done + car.speed * DT).min(length(&car.path));
     car.pos = point_along(&car.path, car.done);
     let toward = point_along(&car.path, car.done + 4.0) - point_along(&car.path, (car.done - 4.0).max(0.0));
     if toward.length() > 0.5 {
         car.heading = toward.angle();
     }
-    let held = way_out_of_box(truck, &car.body()).is_some();
-    if held {
+    let body = car.body();
+    let held = if way_out_of_box(truck, &body).is_some() {
+        Some(Owner::Truck)
+    } else {
+        (near.iter().zip(&depths))
+            .find(|&((_, other), &was)| was.is_some_and(|was| depth(&body, other) > was.max(TOUCH) + 0.01))
+            .map(|(&(id, _), _)| Owner::Car(id))
+    };
+    if held.is_some() {
         (car.pos, car.heading, car.done) = before;
         car.speed = 0.0;
     }
     trim(car);
     held
+}
+
+/// How far one car's box is into another's: none apart.
+fn depth(body: &TurnedBox, other: &TurnedBox) -> f32 {
+    way_out_of_box(body, other).map_or(0.0, |out| out.length())
 }
 
 /// The most speed from which a car can slow for every bend ahead, and stop at
