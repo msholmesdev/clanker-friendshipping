@@ -33,7 +33,7 @@ play = { path = "../clanker-engine/crates/play" }
 net = { path = "../clanker-engine/crates/net" }
 ship = { path = "../clanker-engine/crates/ship" }
 friendshipping = { path = "." }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 # The SpacetimeDB client of `online`, the version of the engine's and of the
 # `spacetime` command that publishes `server/`.
 spacetimedb-sdk = "=2.16.3"
@@ -59,4 +59,4 @@ opt-level = 0
 # The engine's commit this game is built with, which CI checks out beside it.
 # `cargo ship pin` writes it (A99).
 [workspace.metadata.engine]
-rev = "2dea769fd9701e47cdb4a4f1ad4d93fcee8a40af"
+rev = "f973398f23acbbe5e7b66c3b2db542a591fff56c"
